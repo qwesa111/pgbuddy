@@ -1,0 +1,291 @@
+{
+  "results": [
+    {
+      "name": "01-tenant-home",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1345
+    },
+    {
+      "name": "home-more-expanded",
+      "route": null,
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1834
+    },
+    {
+      "name": "02-explore-pgs",
+      "route": "/tenant/explore",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1919
+    },
+    {
+      "name": "03-filters",
+      "route": null,
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1919
+    },
+    {
+      "name": "04-pg-details",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1823
+    },
+    {
+      "name": "05-request-to-join",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 862
+    },
+    {
+      "name": "06-my-requests",
+      "route": "/tenant/requests",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "07-my-pg",
+      "route": "/tenant/my-pg",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1294
+    },
+    {
+      "name": "08-pay-rent",
+      "route": "/tenant/my-pg?tab=rent",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 966
+    },
+    {
+      "name": "09-payment-history",
+      "route": "/tenant/my-pg?tab=history",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "10-my-expenses",
+      "route": "/tenant/expenses",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1885
+    },
+    {
+      "name": "11-food-menu",
+      "route": "/tenant/my-pg?tab=food",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "12-complaints",
+      "route": "/tenant/my-pg?tab=complaints",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "13-maintenance",
+      "route": "/tenant/maintenance",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "14-guest-pass",
+      "route": "/tenant/visitor-pass",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 789
+    },
+    {
+      "name": "15-parcels",
+      "route": "/tenant/my-pg?tab=parcels",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "16-notices",
+      "route": "/tenant/my-pg?tab=notices",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "17-connect",
+      "route": "/tenant/connect",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 721
+    },
+    {
+      "name": "18-startup-events",
+      "route": "/tenant/events",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1875
+    },
+    {
+      "name": "19-refer-and-earn",
+      "route": "/tenant/referrals",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 838
+    },
+    {
+      "name": "20-my-rewards",
+      "route": "/tenant/rewards",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "21-saved-pgs",
+      "route": "/tenant/explore?saved=1",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 883
+    },
+    {
+      "name": "22-notifications",
+      "route": "/tenant/notifications",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "23-help-and-support",
+      "route": "/tenant/support",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 941
+    },
+    {
+      "name": "24-edit-profile",
+      "route": "/tenant/edit-profile",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "25-settings",
+      "route": "/tenant/settings",
+      "width": 390,
+      "overflow": true,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "26-select-language",
+      "route": "/tenant/language",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 717
+    },
+    {
+      "name": "27-my-account",
+      "route": "/tenant/profile",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 777
+    },
+    {
+      "name": "home-telugu",
+      "width": 390,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1360
+    },
+    {
+      "width": 320,
+      "overflow": false
+    },
+    {
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "home-360px",
+      "width": 360,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1412
+    },
+    {
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "overflow": false
+    },
+    {
+      "width": 414,
+      "overflow": false
+    },
+    {
+      "width": 430,
+      "overflow": false
+    },
+    {
+      "width": 480,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "width": 1024,
+      "overflow": false
+    },
+    {
+      "width": 1366,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "overflow": false
+    },
+    {
+      "name": "home-desktop",
+      "width": 1440,
+      "overflow": false,
+      "missingImages": [],
+      "height": 1285
+    }
+  ],
+  "errors": []
+}
