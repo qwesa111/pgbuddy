@@ -40,7 +40,18 @@ Deno.serve(async (request) => {
       }
     }
     const result = await generatePropertyQr(context.serviceClient, propertyId);
-    return jsonResponse(request, { propertyId, status: result.status });
+    const { data: metadata, error: metadataError } = await context.userClient.rpc(
+      'get_property_qr_metadata_v1',
+      { p_property_id: propertyId },
+    );
+    if (metadataError || !metadata) {
+      console.error('property QR metadata refresh failed', {
+        propertyId,
+        code: metadataError?.code ?? 'empty_response',
+      });
+      return errorResponse(request, 503, 'qr_metadata_refresh_failed', 'The QR refresh finished, but the latest QR details could not be loaded. Refresh and retry.');
+    }
+    return jsonResponse(request, { propertyId, status: result.status, metadata });
   } catch (error) {
     if (error instanceof Error && /^QR_APP_BASE_URL_(MISSING|INVALID)$/.test(error.message)) {
       return errorResponse(request, 503, 'qr_configuration_error', 'Property approval is preserved. Configure APP_BASE_URL as the real HTTPS application origin in Supabase Edge secrets, then retry QR generation.');

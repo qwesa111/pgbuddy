@@ -2,8 +2,8 @@ import { TenantDetailOverview, TenantDetailHistory, TenantDetailSkeleton } from 
 import { TransferRequests } from '../transfers/TransferRequests';
 import { AllTenantsPresentation } from './AllTenantsPresentation';
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Pencil, BedDouble, Building2, CalendarDays, LogOut, MapPin, QrCode, Search, Star, UserPlus } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeftRight, Pencil, BedDouble, Building2, CalendarDays, LogOut, MapPin, QrCode, Search, Star } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { listOwnerPropertySummaries } from '../properties/propertyApi';
 import { getPublicProperty } from '../properties/propertyApi';
@@ -46,37 +46,60 @@ function InventoryFilter({propertyId,kind,value,onChange,floorId}:{propertyId:st
  useEffect(()=>{let active=true;setRows([]);setError('');if(!propertyId)return;void inventoryPage(propertyId,kind,page*30,floorId?{floorId}:{},30).then(result=>{if(active){setRows(result.items);setTotal(result.totalCount);}}).catch(reason=>{if(active)setError(onboardingError(reason));});return()=>{active=false;};},[propertyId,kind,page,floorId]);
  return <label>{kind==='sharing'?'Sharing Type':kind==='floors'?'Floor':'Room'}<select value={value} disabled={!propertyId||!!error} onChange={event=>onChange(event.target.value)}><option value="">{propertyId?'All':'Select a property first'}</option>{value&&!rows.some(row=>row.id===value)&&<option value={value}>Selected</option>}{rows.map(row=><option key={row.id} value={row.id}>{row.name||row.room_number}</option>)}</select>{total>30&&propertyId&&<span className="on-pager"><button type="button" disabled={!page} onClick={()=>setPage(page-1)}>Previous</button><button type="button" disabled={(page+1)*30>=total} onClick={()=>setPage(page+1)}>Next</button></span>}{error&&<small role="alert">{error}</small>}</label>;
 }
-export function OwnerOnboardingPage(){const location=useLocation();const [params]=useSearchParams();return location.pathname.endsWith('/add')||params.get('manual')==='1'?<ManualTenantPage/>:params.get('tab')==='qr'?<div className="on-page"><Link to="/owner/tenant-onboarding">Back to Joining Requests</Link><OwnerQrOnboarding/></div>:<OnboardingList owner mode="REQUESTS"/>;}
+export function OwnerOnboardingPage(){const location=useLocation();const [params]=useSearchParams();const propertyId=params.get('propertyId');if(location.pathname.endsWith('/add')||params.get('manual')==='1')return <Navigate to={`/owner/tenant-onboarding?tab=qr${propertyId?`&propertyId=${encodeURIComponent(propertyId)}`:''}`} replace/>;return params.get('tab')==='qr'?<div className="on-page"><Link to="/owner/tenant-onboarding">Back to Joining Requests</Link><OwnerQrOnboarding initialPropertyId={propertyId||undefined}/></div>:<OnboardingList owner mode="REQUESTS"/>;}
 export function OwnerOperationalTenantsPage(){const [params]=useSearchParams();return params.get('tab')==='checkouts'?<OwnerCheckoutManagementPage/>:<OnboardingList owner mode={params.get('tab')==='documents'?'DOCUMENTS':'STAYS'}/>;}
 export function TenantRequestsLivePage(){return <><TransferRequests/><TenantStayConversionRequests/><OnboardingList owner={false} mode="REQUESTS"/></>;}
 export function OnboardingList({owner,mode}:{owner:boolean;mode:'REQUESTS'|'STAYS'|'DOCUMENTS'}){
  const listLocation=useLocation();const restoredList=owner&&mode==='STAYS'?(listLocation.state as {tenantList?:{filters:Record<string,string>;page:number;scrollTop:number}}|null)?.tenantList:undefined;const firstFilterEffect=useRef(true);const restoredScroll=useRef(false);
- const [params]=useSearchParams();const [filters,setFilters]=useState<Record<string,string>>(()=>restoredList?.filters||{propertyId:owner?params.get('propertyId')||'':'',status:''});const [page,setPage]=useState(restoredList?.page||0);const [result,setResult]=useState<Page<OnboardingRow>>({items:[],total:0});const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [refresh,setRefresh]=useState(0);
+ const [params]=useSearchParams();
+ const [filters,setFilters]=useState<Record<string,string>>(()=>{
+  const initial={...(restoredList?.filters||{propertyId:owner?params.get('propertyId')||'':'',status:''})};
+  if(owner&&mode==='STAYS')delete initial.status;
+  if(owner&&mode==='REQUESTS')initial.status='PENDING';
+  return initial;
+ });
+ const [page,setPage]=useState(restoredList?.page||0);const [result,setResult]=useState<Page<OnboardingRow>>({items:[],total:0});const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [refresh,setRefresh]=useState(0);
  const key=JSON.stringify(filters);useEffect(()=>{if(firstFilterEffect.current){firstFilterEffect.current=false;return;}setPage(0);},[key,mode]);
  useEffect(()=>{if(loading||restoredScroll.current||!restoredList)return;restoredScroll.current=true;const frame=requestAnimationFrame(()=>document.querySelector('.owner-main-scroll')?.scrollTo(0,restoredList.scrollTop));return()=>cancelAnimationFrame(frame);},[loading,restoredList]);
- useEffect(()=>{let active=true;setLoading(true);setError('');const timer=window.setTimeout(()=>{void onboardingRead<Page<OnboardingRow>>('tenant_onboarding_list_v1',{p_mode:mode,p_filters:JSON.parse(key),p_offset:page*20,p_limit:20}).then(value=>{if(active)setResult(value);}).catch(reason=>{if(active)setError(onboardingError(reason));}).finally(()=>{if(active)setLoading(false);});},200);return()=>{active=false;window.clearTimeout(timer);};},[key,page,mode,refresh]);
+ useEffect(()=>{
+  let active=true;
+  setLoading(true);
+  setError('');
+  const timer=window.setTimeout(()=>{
+    const requestFilters:Record<string,string>={...JSON.parse(key)};
+   if(owner&&mode==='STAYS')requestFilters.status='ACTIVE';
+    if(owner&&mode==='REQUESTS')requestFilters.status='PENDING';
+   void onboardingRead<Page<OnboardingRow>>('tenant_onboarding_list_v1',{p_mode:mode,p_filters:requestFilters,p_offset:page*20,p_limit:20})
+    .then(value=>{
+     if(!active)return;
+     setResult(value);
+     if(owner&&mode==='STAYS'){
+      const lastPage=Math.max(0,Math.ceil(value.total/20)-1);
+      if(page>lastPage)setPage(lastPage);
+     }
+    })
+    .catch(reason=>{if(active)setError(onboardingError(reason));})
+    .finally(()=>{if(active)setLoading(false);});
+  },200);
+  return()=>{active=false;window.clearTimeout(timer);};
+ },[key,page,mode,refresh,owner]);
+ useEffect(()=>{const reload=()=>setRefresh(value=>value+1);window.addEventListener('tenant-allocation-updated',reload);return()=>window.removeEventListener('tenant-allocation-updated',reload);},[]);
  const filter=(name:string,value:string)=>setFilters(current=>({...current,[name]:value}));const title=mode==='STAYS'?'All Tenants':mode==='DOCUMENTS'?'Tenant Documents':owner?'Joining Requests':'My Requests';
  if(owner&&mode==='STAYS')return <AllTenantsPresentation result={result} loading={loading} error={error} retry={()=>setRefresh(n=>n+1)} filters={filters} setFilters={setFilters} page={page} setPage={setPage} renderFilters={(draft,setDraft)=><>
   <PropertyFilter value={draft.propertyId||''} onChange={id=>setDraft(current=>({...current,propertyId:id,floorId:'',roomId:'',sharingId:''}))}/>
   <label>Stay Type<select value={draft.stayType||''} onChange={e=>setDraft(current=>({...current,stayType:e.target.value}))}><option value="">All</option><option value="MONTHLY">Monthly</option><option value="DAILY">Daily</option></select></label>
-  <label>Stay Status<select value={draft.status||''} onChange={e=>setDraft(current=>({...current,status:e.target.value}))}><option value="">All</option><option value="ACTIVE">Active</option><option value="ENDED">Ended</option></select></label>
   <InventoryFilter propertyId={draft.propertyId||''} kind="floors" value={draft.floorId||''} onChange={id=>setDraft(current=>({...current,floorId:id,roomId:''}))}/>
   <InventoryFilter propertyId={draft.propertyId||''} kind="rooms" floorId={draft.floorId} value={draft.roomId||''} onChange={id=>setDraft(current=>({...current,roomId:id}))}/>
   <InventoryFilter propertyId={draft.propertyId||''} kind="sharing" value={draft.sharingId||''} onChange={id=>setDraft(current=>({...current,sharingId:id}))}/>
  </>}/>;
- return <div className="on-page"><header className="on-section-heading"><h1>{title}</h1><span className="on-actions">{owner&&mode==='STAYS'&&<Link to="/owner/stay-conversions">Stay Type Change Requests</Link>}{owner&&<Link className="on-primary" to="/owner/tenant-onboarding/add"><UserPlus size={18}/>Add Tenant</Link>}</span></header>{owner&&mode==='REQUESTS'&&<Link to="/owner/tenant-onboarding?tab=qr"><QrCode size={18} className="inline"/> Display existing property QR</Link>}
- {mode==='REQUESTS'&&<div className="on-tabs">{[['','All',result.counts?.all],['PENDING','Pending',result.counts?.pending],['APPROVED','Approved',result.counts?.approved],['REJECTED','Rejected',result.counts?.rejected]].map(([value,label,count])=><button key={String(value)} type="button" aria-pressed={filters.status===value} onClick={()=>filter('status',String(value))}>{label} {!loading&&!error&&count!=null?`(${count})`:''}</button>)}</div>}
+ return <div className="on-page"><header className="on-section-heading"><h1>{title}</h1></header>{owner&&mode==='REQUESTS'&&<Link to="/owner/tenant-onboarding?tab=qr"><QrCode size={18} className="inline"/> Display existing property QR</Link>}
+ {mode==='REQUESTS'&&!owner&&<div className="on-tabs">{[['','All',result.counts?.all],['PENDING','Pending',result.counts?.pending],['APPROVED','Approved',result.counts?.approved],['REJECTED','Rejected',result.counts?.rejected]].map(([value,label,count])=><button key={String(value)} type="button" aria-pressed={filters.status===value} onClick={()=>filter('status',String(value))}>{label} {!loading&&!error&&count!=null?`(${count})`:''}</button>)}</div>}
  <div className="on-filter-grid"><label><span><Search size={14} className="inline"/> Tenant name or mobile</span><input type="search" maxLength={100} value={filters.search||''} onChange={e=>filter('search',e.target.value)}/></label>{owner&&<PropertyFilter value={filters.propertyId||''} onChange={id=>setFilters(current=>({...current,propertyId:id,floorId:'',roomId:'',sharingId:''}))}/>}<label>Stay Type<select value={filters.stayType||''} onChange={e=>filter('stayType',e.target.value)}><option value="">All</option><option value="MONTHLY">Monthly</option><option value="DAILY">Daily</option></select></label>
  {mode==='REQUESTS'?<><label>Source<select value={filters.source||''} onChange={e=>filter('source',e.target.value)}><option value="">All</option><option value="QR">QR</option><option value="MANUAL">Manual</option></select></label><label>Joining Date<input type="date" value={filters.date||''} onChange={e=>filter('date',e.target.value)}/></label></>:<><label>Stay Status<select value={filters.status||''} onChange={e=>filter('status',e.target.value)}><option value="">All</option><option value="ACTIVE">Active</option><option value="ENDED">Ended</option></select></label>{owner&&<><InventoryFilter propertyId={filters.propertyId||''} kind="floors" value={filters.floorId||''} onChange={id=>setFilters(current=>({...current,floorId:id,roomId:''}))}/><InventoryFilter propertyId={filters.propertyId||''} kind="rooms" floorId={filters.floorId} value={filters.roomId||''} onChange={id=>filter('roomId',id)}/><InventoryFilter propertyId={filters.propertyId||''} kind="sharing" value={filters.sharingId||''} onChange={id=>filter('sharingId',id)}/></>}</>}
  {mode==='DOCUMENTS'&&<label>Document Type<select value={filters.documentType||''} onChange={e=>filter('documentType',e.target.value)}><option value="">All</option>{Object.entries(documentTypes).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}</div>
  {loading?<div className="on-skeleton" role="status">Loading {title.toLowerCase()}...</div>:error?<div className="on-error" role="alert">{error}<button onClick={()=>setRefresh(n=>n+1)}>Retry</button></div>:<>{!result.items.length&&<div className="on-panel"><p>No matching records.</p>{!owner&&<Link to="/tenant/explore">Explore PGs</Link>}</div>}<div className="on-list">{result.items.map(row=><article className="on-panel" key={row.id}><div className="on-person-heading"><span className="on-avatar">{row.fullName.trim().split(/\s+/).map(part=>part[0]).join('').slice(0,2)||'PG'}</span><div><h2>{row.fullName||'Unfinished draft'}</h2><p>{row.mobile}</p></div><span className={`on-status on-status-${row.status.toLowerCase()}`}>{row.status.replaceAll('_',' ')}</span></div><p>{row.propertyName}</p><p>{row.terms?.sharingName||'Not selected'} · {row.terms?.stayType||row.stayType||'Not configured'} · {row.joiningDate||'No joining date'}</p><small>{row.source} · Submitted {row.submittedAt?new Date(row.submittedAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}):'Not submitted'}</small>{row.stayStatus&&<><p>{row.terms?.floorName} · Room {row.terms?.roomNumber} · Bed {row.terms?.bedLabel}</p><p>Agreed rent: ₹{row.terms?.agreedRent} · {row.stayStatus}</p><small>Account: {row.accountStatus}</small></>}<div className="on-actions"><Link className="on-primary" to={owner?`/owner/${mode==='REQUESTS'?'tenant-onboarding':'tenants'}/${row.id}`:`/tenant/requests/${row.id}`}>{row.status==='DRAFT'?'Continue Draft':mode==='DOCUMENTS'?'View Documents':'View Details'}</Link>{owner&&['PENDING','AWAITING_CONFIRMATION'].includes(row.status)&&<Link to={`/owner/tenant-onboarding/${row.id}?review=1`}>Approve / Reject</Link>}</div></article>)}</div><div className="on-pager"><button disabled={!page} onClick={()=>setPage(page-1)}>Previous</button><span>{result.total} records · Page {page+1}</span><button disabled={(page+1)*20>=result.total} onClick={()=>setPage(page+1)}>Next</button></div></>}
  {!owner&&<Link to="/tenant/claim-stay">Have an invitation? Claim your existing stay</Link>}
  </div>;
-}
-export function ManualTenantPage(){
- const [params]=useSearchParams();const [propertyId,setPropertyId]=useState(params.get('propertyId')||'');const [draft,setDraft]=useState<Draft|null>(null);const [key]=useState(()=>crypto.randomUUID());const [busy,setBusy]=useState(false);const [error,setError]=useState('');
- if(draft)return <OnboardingForm key={draft.id} draft={draft} owner/>;
- return <div className="on-page"><h1>Add Tenant</h1><div className="on-panel on-fields"><PropertyFilter value={propertyId} onChange={setPropertyId}/><p>Only an approved operational property can accept a tenant. The server checks ownership and eligibility.</p>{error&&<p role="alert">{error}</p>}<button className="on-primary" disabled={!propertyId||busy} onClick={async()=>{setBusy(true);setError('');try{setDraft(await onboardingRpc<Draft>('tenant_onboarding_draft_v1',{p_request_key:key,p_property_id:propertyId}));}catch(reason){setError(onboardingError(reason));}finally{setBusy(false);}}}>{busy?'Opening...':'Continue'}</button></div></div>;
 }
 export function OnboardingDetailPage({owner}:{owner:boolean}){
  const detailLocation=useLocation();const redesigned=owner&&detailLocation.pathname.startsWith('/owner/tenants/');
@@ -86,6 +109,7 @@ export function OnboardingDetailPage({owner}:{owner:boolean}){
  const run=async(action:()=>Promise<unknown>,message:string)=>{setBusy(true);setError('');try{await action();await refreshOnboarding();setNotice(message);setRefresh(n=>n+1);}catch(value){setError(onboardingError(value));}finally{setBusy(false);}};
  if(loading)return redesigned?<TenantDetailSkeleton/>:<div className="on-page"><div className="on-skeleton" role="status">Loading record...</div></div>;
  if(!detail)return <div className="on-page"><p role="alert">{error}</p><button onClick={()=>setRefresh(n=>n+1)}>Retry</button></div>;
+ if(detail.status==='DRAFT'&&owner)return <Navigate to="/owner/tenant-onboarding?tab=qr" replace/>;
  if(detail.status==='DRAFT'&&policy)return <OnboardingForm draft={{id:detail.id,propertyId:detail.property_id,propertyName:detail.propertyName,policy}} owner={owner}/>;
  const terms=detail.stay
   ?currentStayTerms(detail.stay.terms,{baseRent:detail.stay.base_rent,agreedRent:detail.stay.agreed_rent,stayType:detail.stay.stay_type})

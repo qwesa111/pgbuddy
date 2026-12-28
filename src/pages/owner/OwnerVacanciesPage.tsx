@@ -206,7 +206,7 @@ export const OwnerVacanciesPage: React.FC = () => {
         {bedStay ? (
           <section className="owner-card owner-bed-info"><h2>Current Tenant</h2><div className="owner-bed-tenant"><span>{bedStay.tenantName.split(' ').map((part)=>part[0]).join('').slice(0,2)}</span><div><strong>{bedStay.tenantName}</strong><p>Joined {bedStay.joiningDate}</p><small>{bedStay.status}</small></div></div><div className="owner-bed-detail-actions"><button type="button" onClick={()=>navigate(`/owner/tenants?propertyId=${activeProp?.id}`)}>View Tenant</button><button type="button" onClick={()=>navigate(`/owner/floors-beds?transfer=1&propertyId=${activeProp?.id}`)}>Change Room</button></div></section>
         ) : (
-          <section className="owner-card owner-bed-info"><h2>Bed Actions</h2><div className="owner-bed-detail-actions">{detailBed.status==='Available'&&<button type="button" onClick={()=>navigate(`/owner/tenant-onboarding?manual=1&propertyId=${activeProp?.id}&floorId=${detailFloor?.id}&roomId=${detailRoom.id}&bedId=${detailBed.id}`)}>Assign Tenant</button>}<button type="button" onClick={()=>navigate(`/owner/maintenance?tab=requests&propertyId=${activeProp?.id}`)}>Maintenance</button></div></section>
+          <section className="owner-card owner-bed-info"><h2>Bed Actions</h2><div className="owner-bed-detail-actions">{detailBed.status==='Available'&&<button type="button" onClick={()=>navigate(`/owner/tenant-onboarding?tab=qr&propertyId=${encodeURIComponent(activeProp?.id||'')}`)}>View Joining QR</button>}<button type="button" onClick={()=>navigate(`/owner/maintenance?tab=requests&propertyId=${activeProp?.id}`)}>Maintenance</button></div></section>
         )}
       </div>
     );
@@ -904,9 +904,9 @@ export const OwnerVacanciesPage: React.FC = () => {
                                                           {b.status === 'Available' && (
                                                             <ActionBtn
                                                               kind="add"
-                                                              label="Assign Tenant"
+                                                              label="View Joining QR"
                                                               onClick={() =>
-                                                                navigate(`/owner/tenant-onboarding?manual=1&propertyId=${activeProp?.id}&floorId=${fl.id}&roomId=${rm.id}&bedId=${b.id}`)
+                                                                navigate(`/owner/tenant-onboarding?tab=qr&propertyId=${encodeURIComponent(activeProp?.id||'')}`)
                                                               }
                                                             />
                                                           )}

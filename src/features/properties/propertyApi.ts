@@ -275,6 +275,12 @@ export interface PropertyQrMetadata {
   onboardingEligible: boolean;
 }
 
+export interface PropertyQrGenerationResult {
+  propertyId: string;
+  status: 'READY' | 'GENERATING' | 'CLAIMED';
+  metadata: PropertyQrMetadata;
+}
+
 export interface PublicPropertyQrResolution {
   available: boolean;
   propertyName?: string;
@@ -1096,7 +1102,15 @@ async function invokeFunction<T>(name: string, body: Record<string, unknown>, si
   return data as T;
 }
 
-export async function getPropertyQrMetadata(propertyId: string): Promise<PropertyQrMetadata> {
+export async function getPropertyQrMetadata(propertyId: string, fresh = false): Promise<PropertyQrMetadata> {
+  if (fresh) {
+    const { data, error } = await supabase.rpc('get_property_qr_metadata_v1', {
+      p_property_id: propertyId,
+    });
+    throwOnError(error);
+    if (!data) throw new Error('The property service returned no QR metadata.');
+    return data as PropertyQrMetadata;
+  }
   return cachedRpc<PropertyQrMetadata>('get_property_qr_metadata_v1', {
     p_property_id: propertyId,
   }, 0);
@@ -1111,13 +1125,40 @@ export async function getPublicPropertyQrMetadata(propertyIds: string[], fresh =
 
 export async function requestPropertyQrGeneration(
   propertyId: string,
-): Promise<{ propertyId: string; status: PropertyQrStatus | 'GENERATING' | 'CLAIMED' }> {
-  const result = await invokeFunction<{ propertyId: string; status: PropertyQrStatus | 'GENERATING' | 'CLAIMED' }>(
+): Promise<PropertyQrGenerationResult> {
+  const result = await invokeFunction<unknown>(
     'property-qr-generate',
     { propertyId },
   );
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    throw new Error('The QR generator returned an invalid response. Refresh and retry.');
+  }
+  const response = result as Record<string, unknown>;
+  const responsePropertyId = response.propertyId;
+  const status = response.status;
+  if (typeof responsePropertyId !== 'string'
+    || responsePropertyId.toLowerCase() !== propertyId.toLowerCase()
+    || (status !== 'READY' && status !== 'GENERATING' && status !== 'CLAIMED')) {
+    throw new Error('The QR generator returned an invalid response. Refresh and retry.');
+  }
+
+  const metadata = await getPropertyQrMetadata(propertyId, true);
+  if (metadata.propertyId.toLowerCase() !== propertyId.toLowerCase()) {
+    throw new Error('The QR metadata does not match the requested property. Refresh and retry.');
+  }
+  if (metadata.status === 'FAILED') {
+    invalidatePropertyQueries();
+    throw new Error('The permanent QR generation failed. Refresh and retry.');
+  }
+  if (metadata.status === 'READY') {
+    if (!metadata.token || !metadata.onboardingUrl || !metadata.imageUrl || !metadata.generatedAt) {
+      throw new Error('The QR generator returned incomplete READY metadata. Refresh and retry.');
+    }
+  } else if (metadata.status !== 'PENDING') {
+    throw new Error('The QR generator returned an unexpected metadata status. Refresh and retry.');
+  }
   invalidatePropertyQueries();
-  return result;
+  return { propertyId: responsePropertyId, status, metadata };
 }
 
 export async function resolvePublicPropertyQr(token: string): Promise<PublicPropertyQrResolution> {

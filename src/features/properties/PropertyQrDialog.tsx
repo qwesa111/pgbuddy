@@ -3,16 +3,16 @@ import { Copy, Download, ExternalLink, Printer, QrCode, Share2 } from 'lucide-re
 import { useAuth } from '../../auth/AuthContext';
 import { PropertyDialog, propertyDialogButton } from './PropertyDialog';
 import { getPropertyQrMetadata, getPublicPropertyQrMetadata, requestPropertyQrGeneration } from './propertyApi';
-import type { PropertyQrMetadata, PropertyQrStatus } from './propertyApi';
+import type { PropertyQrGenerationResult, PropertyQrMetadata, PropertyQrStatus } from './propertyApi';
 import { downloadQr, fetchQrFile, printQr, propertyQrImageUrl } from './propertyQrSharing';
 import { publicAppUrl } from '../../lib/appUrl';
 
 export function PropertyQrDialog({ propertyId, propertyName, propertyCode, propertyCategory, locality, city,
-  initialStatus, canGenerate, role, onUpdated, onClose }: {
+  initialStatus, canGenerate, role, onUpdated, onBack, onClose }: {
   propertyId: string; propertyName: string | null; propertyCode: string;
   propertyCategory?: string | null; locality?: string; city?: string;
   initialStatus?: PropertyQrStatus; canGenerate: boolean; role: 'owner' | 'admin' | 'tenant';
-  onUpdated?: () => void; onClose: () => void;
+  onUpdated?: () => void; onBack?: () => void; onClose: () => void;
 }) {
   const { profile } = useAuth();
   const [tenantLanguage, setTenantLanguage] = useState<string | null>(null);
@@ -54,10 +54,10 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
     try {
       let next = role === 'tenant'
         ? (await getPublicPropertyQrMetadata([propertyId], true))[0]
-        : await getPropertyQrMetadata(propertyId);
+        : await getPropertyQrMetadata(propertyId, true);
       if (!next) throw new Error('This PG QR is currently unavailable.');
       const expectedJoinUrl = next.token ? publicAppUrl(`/join-pg/${next.token}`) : '';
-      if (role !== 'tenant' && next.status === 'READY' && next.onboardingEligible
+      if (role !== 'tenant' && next.status === 'READY'
         && expectedJoinUrl && next.onboardingUrl !== expectedJoinUrl) {
         const repairKey = `${propertyId}:${expectedJoinUrl}`;
         setMetadata({ ...next, status: 'PENDING', imageUrl: null, onboardingUrl: expectedJoinUrl });
@@ -67,14 +67,30 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
         }
         repairInProgress.current.add(repairKey);
         try {
-          const result = await requestPropertyQrGeneration(propertyId);
-          if (result.status !== 'READY') {
+          let result: PropertyQrGenerationResult;
+          try {
+            result = await requestPropertyQrGeneration(propertyId);
+          } catch (reason) {
+            try {
+              setMetadata(await getPropertyQrMetadata(propertyId, true));
+            } catch (metadataReason) {
+              const generationMessage = reason instanceof Error ? reason.message : 'QR generation failed.';
+              const metadataMessage = metadataReason instanceof Error ? metadataReason.message : 'Unknown metadata error.';
+              throw new Error(`${generationMessage} Latest QR status could not be loaded: ${metadataMessage}`);
+            }
+            throw reason;
+          }
+          next = result.metadata;
+          if (next.status !== 'READY') {
+            setMetadata(next);
             setNotice(t('The permanent QR refresh is in progress. Refresh shortly.', 'శాశ్వత QR నవీకరణ జరుగుతోంది. కొద్దిసేపటికి రిఫ్రెష్ చేయండి.', 'स्थायी QR अपडेट जारी है. थोड़ी देर में रीफ़्रेश करें.'));
             return;
           }
-          next = await getPropertyQrMetadata(propertyId);
-          if (next.status !== 'READY' || next.onboardingUrl !== expectedJoinUrl || !next.imageUrl) {
-            throw new Error('The QR refresh completed without returning the canonical joining link. Refresh and retry.');
+          if (next.onboardingUrl !== expectedJoinUrl) {
+            throw new Error('VITE_APP_URL and Supabase APP_BASE_URL do not match. Correct the origins, then refresh.');
+          }
+          if (!next.imageUrl) {
+            throw new Error('The QR metadata is READY but has no image. Refresh and retry.');
           }
         } finally {
           repairInProgress.current.delete(repairKey);
@@ -101,9 +117,19 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await requestPropertyQrGeneration(propertyId);
-      await loadMetadata(); onUpdated?.();
-      if (result.status === 'GENERATING') setNotice(t('Generation is in progress. Refresh shortly.', 'QR తయారవుతోంది. కొద్దిసేపటికి రిఫ్రెష్ చేయండి.', 'QR बन रहा है. थोड़ी देर में रीफ़्रेश करें.'));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'QR generation failed.'); }
+      setMetadata(result.metadata);
+      onUpdated?.();
+      if (result.metadata.status !== 'READY') setNotice(t('Generation is in progress. Refresh shortly.', 'QR తయారవుతోంది. కొద్దిసేపటికి రిఫ్రెష్ చేయండి.', 'QR बन रहा है. थोड़ी देर में रीफ़्रेश करें.'));
+    } catch (reason) {
+      const generationMessage = reason instanceof Error ? reason.message : 'QR generation failed.';
+      try {
+        setMetadata(await getPropertyQrMetadata(propertyId, true));
+        setError(generationMessage);
+      } catch (metadataReason) {
+        const metadataMessage = metadataReason instanceof Error ? metadataReason.message : 'Unknown metadata error.';
+        setError(`${generationMessage} Latest QR status could not be loaded: ${metadataMessage}`);
+      }
+    }
     finally { setBusy(false); }
   };
   const copyLink = async () => {
@@ -147,7 +173,10 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
   };
 
   return <PropertyDialog title={title} description={`${propertyCode} · ${name}`} onClose={onClose} busy={busy}
-    footer={<button type="button" disabled={busy} onClick={onClose} className={propertyDialogButton}>{close}</button>}>
+    footer={<>
+      {onBack && <button type="button" disabled={busy} onClick={onBack} className={propertyDialogButton}>{t('Choose another property', 'మరో ఆస్తిని ఎంచుకోండి', 'दूसरी संपत्ति चुनें')}</button>}
+      <button type="button" disabled={busy} onClick={onClose} className={propertyDialogButton}>{close}</button>
+    </>}>
     <div className="space-y-4">
       {loading && <div role="status" aria-label={t('Loading QR', 'QR లోడవుతోంది', 'QR लोड हो रहा है')} className="mx-auto h-72 max-w-full w-72 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-700" />}
       {!loading && ready && <>

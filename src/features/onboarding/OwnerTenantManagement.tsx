@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
   LayoutGrid,
   Table2,
-  Plus,
   Pencil,
   Trash2,
   ShieldCheck,
@@ -37,7 +36,6 @@ import { TermsSummary } from './RoomRentFields';
 import { SecureMediaButton } from './TenantMediaFields';
 import {
   Draft,
-  deleteOwnerTenantDraft,
   inr,
   OnboardingDetail,
   OnboardingRow,
@@ -50,7 +48,6 @@ import {
 } from './onboardingApi';
 import { OwnerTenantActionSheet, TenantActionPreview } from './OwnerTenantActionSheet';
 import { OwnerRequestRecords, RequestView } from './OwnerRequestRecords';
-import { DeleteTenantDraftDialog } from './DeleteTenantDraftDialog';
 import { publicAppUrl } from '../../lib/appUrl';
 import './onboarding.css';
 import './ownerTenantManagement.css';
@@ -67,7 +64,10 @@ const facetFilterKeys = ['propertyId', 'stayType', 'source', 'date'];
 
 function readFilters(search: string): OwnerFilters {
   const params = new URLSearchParams(search);
-  return Object.fromEntries(requestFilterKeys.map((key) => [key, params.get(key) || '']));
+  return {
+    ...Object.fromEntries(requestFilterKeys.map((key) => [key, params.get(key) || ''])),
+    status: 'PENDING',
+  };
 }
 
 function formattedDate(value: string | null | undefined, includeTime = false): string {
@@ -166,7 +166,13 @@ export function OwnerTenantManagementPage() {
   const location = useLocation();
   const [params] = useSearchParams();
   const isAdd = location.pathname.endsWith('/add');
-  if (isAdd || params.get('manual') === '1') return <OwnerManualTenantPage />;
+  if (isAdd || params.get('manual') === '1') {
+    const propertyId = params.get('propertyId');
+    return <Navigate
+      to={`/owner/tenant-onboarding?tab=qr${propertyId ? `&propertyId=${encodeURIComponent(propertyId)}` : ''}`}
+      replace
+    />;
+  }
   if (params.get('tab') === 'qr') return <OwnerPropertyQrPage />;
   return <OwnerRequestList />;
 }
@@ -174,13 +180,14 @@ export function OwnerTenantManagementPage() {
 function OwnerPropertyQrPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const enteredAt = useMemo(() => performance.now(), []);
   return (
     <HomeEntranceContext.Provider value={enteredAt}>
       <div className="on-page owner-onboarding-page">
         <HomeSection className="owner-onboarding-qr-panel">
           <p>Permanent QR codes for your approved properties.</p>
-          <OwnerQrOnboarding />
+          <OwnerQrOnboarding initialPropertyId={params.get('propertyId') || undefined} />
           <button type="button" className="owner-onboarding-secondary" onClick={() => navigateBack(navigate, location)}>
             Back to Joining Requests
           </button>
@@ -198,10 +205,6 @@ function OwnerRequestList() {
   const [sheetFilters, setSheetFilters] = useState<OwnerFilters>(filters);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [view, setView] = useState<RequestView>('cards');
-  const [deleteTarget, setDeleteTarget] = useState<OnboardingRow | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const deleteInFlight = useRef(false);
-  const [deleteError, setDeleteError] = useState('');
   const [actionPreview, setActionPreview] = useState<TenantActionPreview | null>(null);
   const [notice, setNotice] = useState('');
   const [refreshError, setRefreshError] = useState('');
@@ -221,15 +224,12 @@ function OwnerRequestList() {
     navigate(`${location.pathname}?${next}`, { replace: true, state: location.state });
   };
   const [result, setResult] = useState<Page<OnboardingRow>>({ items: [], total: 0 });
-  const [draftCount, setDraftCount] = useState<number | null>(null);
-  const [draftCountError, setDraftCountError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [enteredAt, setEnteredAt] = useState(() => performance.now());
   const key = JSON.stringify(filters);
   const returnTo = `${location.pathname}${location.search}`;
-  const addHref = `/owner/tenant-onboarding/add${filters.propertyId ? `?propertyId=${encodeURIComponent(filters.propertyId)}` : ''}`;
   const appliedFacetCount = facetFilterKeys.filter((filterKey) => !!filters[filterKey]).length;
 
   const refreshRecords = () => {
@@ -282,50 +282,6 @@ function OwnerRequestList() {
     };
   }, [key, page, refresh]);
 
-  useEffect(() => {
-    let active = true;
-    setDraftCount(null);
-    setDraftCountError('');
-    void onboardingRead<Page<OnboardingRow>>('tenant_onboarding_list_v1', {
-      p_mode: 'REQUESTS',
-      p_filters: { ...filters, status: 'DRAFT' },
-      p_offset: 0,
-      p_limit: 1,
-    }).then((value) => {
-      if (active) setDraftCount(value.total);
-    }).catch((reason: unknown) => {
-      if (active) setDraftCountError(onboardingError(reason));
-    });
-    return () => { active = false; };
-  }, [filters.propertyId, filters.search, filters.source, filters.stayType, filters.date, refresh]);
-
-  const confirmDelete = async () => {
-    if (!deleteTarget || deleteInFlight.current) return;
-    const target = deleteTarget;
-    deleteInFlight.current = true;
-    setDeleteBusy(true);
-    setDeleteError('');
-    try {
-      const response = await deleteOwnerTenantDraft(target.id);
-      setDeleteTarget(null);
-      setResult(current => ({ ...current, items: current.items.filter(row => row.id !== target.id) }));
-      setNotice('Draft deleted successfully.' + (response.mediaCleanupPending ? ' Private files are queued for secure cleanup.' : ''));
-      try { await refreshOnboarding(); }
-      catch { setRefreshError('Draft deleted. Related data could not be refreshed. Please retry.'); }
-      backgroundRefresh.current = true;
-      setRefresh(current => current + 1);
-    } catch (reason) {
-      setDeleteError(reason instanceof Error ? reason.message : 'The draft could not be deleted. Please retry.');
-    } finally {
-      deleteInFlight.current = false;
-      setDeleteBusy(false);
-    }
-  };
-  const openDelete = (row: OnboardingRow) => {
-    if (row.status !== 'DRAFT' || deleteInFlight.current) return;
-    setDeleteError('');
-    setDeleteTarget(row);
-  };
   const openTenantAction = (action: 'rent' | 'transfer', row: OnboardingRow) => {
     if (!row.stayId || row.stayStatus !== 'ACTIVE') return;
     setActionPreview({
@@ -361,11 +317,7 @@ function OwnerRequestList() {
     navigate(destination, { state: { returnTo, scrollTop } });
   };
   const filterTabs: Array<{ value: string; label: string; count: number | null | undefined }> = [
-    { value: '', label: 'All', count: result.counts?.all },
     { value: 'PENDING', label: 'Pending', count: result.counts?.pending },
-    { value: 'APPROVED', label: 'Approved', count: result.counts?.approved },
-    { value: 'REJECTED', label: 'Rejected', count: result.counts?.rejected },
-    { value: 'DRAFT', label: 'Draft', count: draftCount },
   ];
 
   return (
@@ -379,13 +331,6 @@ function OwnerRequestList() {
               onClick={(event) => handleListNavigation(event, '/owner/tenant-onboarding?tab=qr')}
             >
               <QrCode size={18} /> View Property QR
-            </Link>
-            <Link
-              to={addHref}
-              className="owner-onboarding-primary"
-              onClick={(event) => handleListNavigation(event, addHref)}
-            >
-              <Plus size={18} /> Add Tenant
             </Link>
           </div>
         </HomeSection>
@@ -402,21 +347,11 @@ function OwnerRequestList() {
               >
                 {tab.label}
                 <span className="owner-onboarding-count">
-                  {(loading && tab.value !== 'DRAFT') || (tab.value === 'DRAFT' && draftCount === null && !draftCountError)
-                    ? <Skeleton className="h-3 w-3 rounded-full" />
-                    : error && tab.value !== 'DRAFT' ? '—' : tab.count != null
-                      ? tab.count
-                      : '—'}
+                  {loading ? <Skeleton className="h-3 w-3 rounded-full" /> : error ? '—' : tab.count ?? '—'}
                 </span>
               </button>
             ))}
           </nav>
-          {draftCountError && (
-            <p className="owner-onboarding-count-error" role="status">
-              Draft count unavailable.
-              <button type="button" onClick={refreshRecords}>Retry</button>
-            </p>
-          )}
           <div className="owner-onboarding-search-row">
             <label className="owner-onboarding-search">
               <Search size={18} aria-hidden="true" />
@@ -462,26 +397,18 @@ function OwnerRequestList() {
         ) : result.items.length === 0 && result.total === 0 ? (
           <HomeSection className="owner-onboarding-empty">
             <Users size={30} aria-hidden="true" />
-            <h2>{filters.status === 'DRAFT' ? 'No unfinished drafts' : 'No matching tenant records'}</h2>
+            <h2>{filters.search || appliedFacetCount ? 'No matching joining requests' : 'No pending joining requests'}</h2>
             <p>
-              {filters.status === 'PENDING'
-                ? 'New joining requests will appear here after a tenant submits one.'
-                : 'Try adjusting your search or filters, or add a tenant manually.'}
+              {filters.search || appliedFacetCount
+                ? 'Try adjusting your search or filters.'
+                : 'New joining requests will appear here after a tenant submits one.'}
             </p>
-            <Link
-              to={addHref}
-              className="owner-onboarding-primary"
-              onClick={(event) => handleListNavigation(event, addHref)}
-            >
-              <Plus size={18} /> Add Tenant
-            </Link>
           </HomeSection>
         ) : (
           <>
             <OwnerRequestRecords
               rows={result.items}
               view={view}
-              onDelete={openDelete}
               onEditRent={(row) => openTenantAction('rent', row)}
               onTransfer={(row) => openTenantAction('transfer', row)}
               onNavigate={handleListNavigation}
@@ -500,11 +427,13 @@ function OwnerRequestList() {
           </>
         )}
 
-        <DeleteTenantDraftDialog draft={deleteTarget} busy={deleteBusy} error={deleteError} onClose={() => { if (!deleteInFlight.current) setDeleteTarget(null); }} onConfirm={() => void confirmDelete()} />
         <OwnerTenantActionSheet
           preview={actionPreview}
           onClose={() => setActionPreview(null)}
-          onSuccess={(message) => setNotice(message)}
+          onSuccess={(message) => {
+            setNotice(message);
+            setRefresh((current) => current + 1);
+          }}
         />
         {createPortal(<ModalSheet
           open={filtersOpen}
@@ -822,9 +751,7 @@ export function OwnerTenantDetailPage() {
       </div>
     );
   }
-  if (detail.status === 'DRAFT' && policy) {
-    return <div className="owner-onboarding-page owner-onboarding-wizard"><OnboardingForm key={detail.id} draft={{ id: detail.id, propertyId: detail.property_id, propertyName: detail.propertyName, policy }} owner /></div>;
-  }
+  if (detail.status === 'DRAFT') return <Navigate to="/owner/tenant-onboarding?tab=qr" replace />;
 
   const terms = detail.stay?.terms || detail.requested_terms;
   const latestHistory = [...detail.history].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
