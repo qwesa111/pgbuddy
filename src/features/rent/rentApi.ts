@@ -1,4 +1,6 @@
 import { supabase } from '../../lib/supabase';
+import { inventoryPage, invalidateInventory } from '../properties/inventoryApi';
+import type { InventoryRow } from '../properties/inventoryApi';
 
 export type BillingModel = 'DAILY' | 'MONTHLY_JOINING_DATE' | 'MONTHLY_FIXED_DATE';
 export type PaymentMethod = 'UPI' | 'CASH' | 'BANK_TRANSFER' | 'CARD' | 'OTHER';
@@ -596,6 +598,48 @@ export const rentTenantDetails = (
     p_period_start: periodStart || null,
     p_period_end: periodEnd || null,
   });
+
+export async function configuredStayConversionRent(
+  propertyId: string,
+  bedId: string,
+  roomId: string | null,
+  bedCode: string | null,
+  stayType: StayType,
+  refresh = false,
+): Promise<{ baseRent: number; pricingSource: string | null }> {
+  if (refresh) await invalidateInventory(propertyId);
+
+  const findBed = async (search?: string): Promise<InventoryRow | null> => {
+    const filters: Record<string, string> = { status: 'OCCUPIED' };
+    if (roomId) filters.roomId = roomId;
+    if (search) filters.search = search;
+    let offset = 0;
+    while (true) {
+      const page = await inventoryPage(propertyId, 'beds', offset, filters, 100);
+      const match = page.items.find((bed) => bed.id === bedId);
+      if (match) return match;
+      if (!page.items.length || offset + page.items.length >= page.totalCount) return null;
+      offset += page.items.length;
+    }
+  };
+
+  let bed = bedCode ? await findBed(bedCode) : null;
+  if (!bed) bed = await findBed();
+  if (!bed) throw new Error('The assigned bed pricing is unavailable in authorized property inventory. Refresh and retry.');
+
+  const configuredValue = stayType === 'DAILY' ? bed.effective_daily_rent : bed.effective_monthly_rent;
+  if (configuredValue == null || configuredValue === '') {
+    throw new Error(`Configured ${stayType.toLowerCase()} rent is not set for the assigned bed.`);
+  }
+  const baseRent = Number(configuredValue);
+  if (!Number.isFinite(baseRent) || baseRent < 0) {
+    throw new Error(`Configured ${stayType.toLowerCase()} rent returned an invalid amount.`);
+  }
+  return {
+    baseRent,
+    pricingSource: stayType === 'DAILY' ? bed.daily_source ?? null : bed.monthly_source ?? null,
+  };
+}
 
 export const previewStayTypeConversion = (
   stayId: string,

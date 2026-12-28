@@ -6,6 +6,7 @@ import { CurrentRentDisplay } from '../../components/ui/CurrentRentDisplay';
 import { refreshOnboarding } from '../onboarding/onboardingApi';
 import {
   cancelStayTypeConversion,
+  configuredStayConversionRent,
   getStayTypeConversion,
   listStayTypeConversions,
   previewStayTypeConversion,
@@ -20,6 +21,7 @@ import type {
   StayConversionRequest,
   StayConversionTerms,
   TenantDetails,
+  StayType,
 } from './rentApi';
 import './stayTypeConversion.css';
 import { conversionBusinessDate, conversionCollectionDate, conversionDateOffset, conversionStatus } from './conversionDates';
@@ -128,7 +130,7 @@ function CurrentStaySummary({ details, terms }: {
   const currentPeriod = terms?.currentBillingPeriod;
   const invoiceAmount = numericValue(currentPeriod?.invoiceAmount) ?? numericValue(card?.invoice_amount);
   const invoicePaid = numericValue(currentPeriod?.amountPaid) ?? numericValue(card?.invoice_paid_amount);
-  const periodOutstanding = numericValue(card?.period_outstanding);
+  const periodOutstanding = numericValue(currentPeriod?.outstandingAmount) ?? numericValue(card?.period_outstanding);
   const totalOutstanding = numericValue(card?.total_outstanding) ?? numericValue(terms?.outstandingBalance);
   return <section className="stay-conversion-current">
     <h3>Current stay</h3>
@@ -162,6 +164,10 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
   const [detailsError, setDetailsError] = useState('');
   const [detailsRetry, setDetailsRetry] = useState(0);
   const [preview, setPreview] = useState<StayConversionPreview | null>(null);
+  const [configuredRent, setConfiguredRent] = useState<{ stayType: StayType; baseRent: number; pricingSource: string | null } | null>(null);
+  const [pricingLoading, setPricingLoading] = useState(true);
+  const [pricingError, setPricingError] = useState('');
+  const [pricingRetry, setPricingRetry] = useState(0);
   const [effectiveDate, setEffectiveDate] = useState(conversionBusinessDate);
   const [days, setDays] = useState(1);
   const [rent, setRent] = useState('');
@@ -188,7 +194,7 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
   const currentCheckout = preview?.currentStay.plannedCheckout
     || textValue(currentDetails?.stay.planned_checkout)
     || currentDetails?.card?.planned_checkout;
-  const base = numericValue(preview?.proposedStay.baseRent);
+  const base = configuredRent?.stayType === targetStayType ? configuredRent.baseRent : null;
   const estimatedAgreedRent = numericValue(rent);
   const discount = base === null || estimatedAgreedRent === null
     ? 0 : Math.round((base - estimatedAgreedRent) * 100) / 100;
@@ -200,11 +206,13 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
   const estimatedCollectionDate = daily
     ? collectionDate : conversionCollectionDate(effectiveDate, estimatedCollectionDay);
   const estimatedGrace = grace
-    ?? numericValue(currentDetails?.agreement?.grace_days)
     ?? numericValue(currentDetails?.billing_settings?.grace_days)
+    ?? numericValue(currentDetails?.agreement?.grace_days)
     ?? 5;
   const inputKey = JSON.stringify({ effectiveDate, days, rent, collectionDate, collectionDay, grace, reason, base });
   const previewIsCurrent = Boolean(preview && !previewLoading && readyKey === inputKey);
+  const previewPricingMismatch = Boolean(preview && base !== null
+    && Number(preview.proposedStay.baseRent) !== base);
   const finalPaymentDeadline = previewIsCurrent
     ? preview?.proposedStay.finalPaymentDeadline
     : conversionDateOffset(estimatedCollectionDate, estimatedGrace);
@@ -234,6 +242,38 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
     });
     return () => { active = false; };
   }, [propertyId, stayId, detailsRetry]);
+
+  useEffect(() => {
+    let active = true;
+    setConfiguredRent(null);
+    setPricingError('');
+    if (!currentDetails || !targetStayType) {
+      setPricingLoading(detailsLoading);
+      return () => { active = false; };
+    }
+    const bedId = textValue(currentDetails.bed?.id) || textValue(currentDetails.card?.bed_id);
+    const roomId = textValue(currentDetails.room?.id) || textValue(currentDetails.card?.room_id) || null;
+    const bedCode = textValue(currentDetails.bed?.code) || textValue(currentDetails.card?.bed_code) || null;
+    if (!bedId) {
+      setPricingError('The assigned bed ID is not available in tenant details.');
+      setPricingLoading(false);
+      return () => { active = false; };
+    }
+    setPricingLoading(true);
+    void configuredStayConversionRent(propertyId, bedId, roomId, bedCode, targetStayType, pricingRetry > 0)
+      .then(result => {
+        if (!active) return;
+        setConfiguredRent({ stayType: targetStayType, ...result });
+        setRent(current => current === '' ? String(result.baseRent) : current);
+      })
+      .catch(cause => {
+        if (active) setPricingError(showError(cause));
+      })
+      .finally(() => {
+        if (active) setPricingLoading(false);
+      });
+    return () => { active = false; };
+  }, [currentDetails, detailsLoading, propertyId, targetStayType, pricingRetry]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -287,7 +327,6 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
       }).then(result => {
         if (!active) return;
         setPreview(result); setPreviewError(''); setReadyKey(inputKey);
-        if (rent === '') setRent(String(result.proposedStay.agreedRent));
         if (grace === null) setGrace(result.proposedStay.graceDays);
         if (collectionDay === null) setCollectionDay(Number(result.proposedStay.collectionDay || effectiveDate.slice(8)));
       }).catch((cause: unknown) => { if (active) setPreviewError(showError(cause)); })
@@ -297,7 +336,8 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
   }, [stayId, inputKey, effectiveDate, days, discount, collectionDate, grace, collectionDay, reason, rent, retry]);
 
   const numericRent = Number(rent);
-  const valid = Boolean(preview && !previewLoading && readyKey === inputKey
+  const valid = Boolean(preview && !previewLoading && !pricingLoading && readyKey === inputKey
+    && configuredRent?.stayType === targetStayType && !pricingError && !previewPricingMismatch
     && /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)
     && effectiveDate >= today
     && Number.isFinite(Number(base)) && Number.isFinite(numericRent)
@@ -351,11 +391,24 @@ export function StayTypeConversionDialog({ propertyId, stayId, onClose, onCreate
           <label>Effective date<input type="date" min={today} value={effectiveDate}
             max={sourceStayType === 'DAILY' ? String(currentCheckout || '') : undefined}
             onChange={event => { setEffectiveDate(event.target.value); if (collectionDate < event.target.value) setCollectionDate(event.target.value); }} /></label>
-          <label>Configured {daily ? 'daily' : 'monthly'} rent<input readOnly value={base == null ? '' : money(base)} /><small>{base == null
-            ? 'No independent target price is returned by rent_tenant_details_v1. The configured target rate is currently available only through the financial preview.'
-            : 'Configured target rate from the latest financial preview; the settlement below is authoritative.'}</small></label>
+          <label>Configured {daily ? 'daily' : 'monthly'} rent<input readOnly value={base == null ? '' : money(base)} /><small>{pricingLoading || detailsLoading
+            ? 'Loading the configured rate from authorized property inventory…'
+            : configuredRent?.stayType === targetStayType
+              ? `Configured rate from assigned-bed inventory${configuredRent.pricingSource ? ` · ${configuredRent.pricingSource.toLowerCase()} pricing` : ''}.`
+              : 'Configured rate is unavailable; the request remains blocked until it loads.'}</small></label>
+          {pricingError && <p role="alert" className="stay-conversion-error stay-conversion-pricing-error">
+            {pricingError} <button type="button" disabled={busy || pricingLoading} onClick={() => setPricingRetry(value => value + 1)}>Retry configured rent</button>
+          </p>}
+          {!currentDetails && !detailsLoading && !pricingError && <p role="alert" className="stay-conversion-error stay-conversion-pricing-error">
+            Current tenant details do not expose the assigned bed needed to load configured target pricing.
+          </p>}
+          {previewPricingMismatch && <p role="alert" className="stay-conversion-error stay-conversion-pricing-error">
+            The configured rate differs from the current financial preview. Refresh both before sending.
+            <button type="button" disabled={busy || pricingLoading} onClick={() => setPricingRetry(value => value + 1)}>Refresh configured rent</button>
+            <button type="button" disabled={busy || previewLoading} onClick={refreshPreview}>Refresh preview</button>
+          </p>}
           <label>Agreed {daily ? 'daily' : 'monthly'} rent<input type="number" min={0} max={base ?? undefined} step="0.01" value={rent} onChange={event => setRent(event.target.value)} /><small>Estimated agreed rate: {estimatedAgreedRent === null ? 'Not available' : `${money(estimatedAgreedRent)} /${daily ? 'day' : 'month'}`}. This is a rental-rate estimate, not the financial settlement.</small></label>
-          <label>Discount<input type="number" min={0} max={base} step="0.01" value={discount}
+          <label>Discount<input type="number" min={0} max={base ?? undefined} step="0.01" value={discount}
             onChange={event => {
               if (base == null) return;
               const value = Number(event.target.value);
