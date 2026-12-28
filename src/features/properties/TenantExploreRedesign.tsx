@@ -10,7 +10,8 @@ import { ExploreFilterPanel } from './ExploreFilterPanel';
 import { emptyExploreFilters, filterCount, type ExploreFilters } from './exploreFilters';
 import { listAmenities, listPublicProperties, getPublicPropertyFilterFacets, type PropertyAmenityOption, type PublicPropertyLocationFacet, type PublicPropertyRecord } from './propertyApi';
 import { nearbyProperties, type NearbyPropertyResult } from '../location/locationApi';
-import { publicInventory, type PublicInventory } from './inventoryApi';
+import { publicInventoryBatch, type PublicInventory } from './inventoryApi';
+import { availabilityDate, useAvailabilityRefresh } from './availability';
 import '../../pages/tenant/tenantHome.css';
 import './tenantExplore.css';
 
@@ -26,6 +27,8 @@ const facilityIcon = (code: string) => {
 
 export const TenantExplorePage: React.FC<{ showChrome?: boolean }> = ({ showChrome = true }) => {
   const location = useLocation();
+  const availabilityRevision = useAvailabilityRefresh();
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [enteredAt] = useState(() => performance.now());
   const [filters, setFilters] = useState<ExploreFilters>(() => ({ ...emptyExploreFilters(), city: searchParams.get('city') || '' }));
@@ -88,20 +91,12 @@ export const TenantExplorePage: React.FC<{ showChrome?: boolean }> = ({ showChro
 
   useEffect(() => {
     let active = true;
-    let cursor = 0;
-    // Use the existing cached public summaries for this bounded page only.
-    // Keep at most three requests in flight; scrolling never triggers a read.
-    const load = async () => {
-      while (active && cursor < records.length) {
-        const property = records[cursor++];
-        let summary: PublicInventory | null = null;
-        try { summary = await publicInventory(property.id); } catch { /* Details retain their retry flow. */ }
-        if (active) setInventory(current => ({ ...current, [property.id]: summary }));
-      }
-    };
-    void Promise.all(Array.from({ length: Math.min(3, records.length) }, load));
+    setInventory({}); setAvailabilityError(false);
+    if (records.length) void publicInventoryBatch(records.map(property => property.id))
+      .then(result => { if (active) setInventory(result); })
+      .catch(() => { if (active) setAvailabilityError(true); });
     return () => { active = false; };
-  }, [records]);
+  }, [records, availabilityRevision, refresh]);
 
   useEffect(() => {
     const manual = () => { setFilters(current => ({ ...current, nearby: false })); setPage(0); };
@@ -153,7 +148,9 @@ export const TenantExplorePage: React.FC<{ showChrome?: boolean }> = ({ showChro
               {rating?.overallAverage != null ? <span className="explore-rating"><Star size={13} aria-hidden="true" />{rating.overallAverage.toFixed(1)} <span>({rating.totalRatings} ratings / {rating.writtenReviews} reviews)</span></span> : <span className="explore-muted">Not rated yet</span>}
             </div>
             {nearby && <p className="explore-distance">{property.distanceMetres < 1000 ? `${Math.round(property.distanceMetres)} m away` : `${(property.distanceMetres / 1000).toFixed(1)} km away`}</p>}
-            <p className="explore-rent">{rent && cheapest ? <><strong>From {rent}</strong> / {monthly.length ? 'month' : 'day'}<span>{cheapest.name} · per bed</span></> : inventory[property.id] === undefined ? 'Loading rent details…' : 'Rent unavailable · View Details'}</p>
+            <p className="explore-rent">{rent && cheapest ? <><strong>From {rent}</strong> / {monthly.length ? 'month' : 'day'}<span>{cheapest.name} · per bed</span></> : !availabilityError && inventory[property.id] === undefined ? 'Loading rent details…' : 'Rent unavailable · View Details'}</p>
+            <p className="explore-muted">{availabilityError ? <><span>Availability unavailable. </span><button type="button" onClick={() => setRefresh(value => value + 1)}>Retry</button></> : inventory[property.id] === undefined ? 'Loading availability...' : inventory[property.id] === null ? 'Availability unavailable' : inventory[property.id]!.availableBeds > 0 ? `${inventory[property.id]!.availableBeds} beds available` : 'No beds available now'}</p>
+            {inventory[property.id]?.nextExpectedAvailabilityDate && <p className="explore-muted">Upcoming availability from {availabilityDate(inventory[property.id]!.nextExpectedAvailabilityDate)}. Subject to checkout.</p>}
           </div>
         </div>
         <div className="explore-facilities">

@@ -15,6 +15,9 @@ import type { InventoryEditKind } from './InventoryEditor';
 import { InventoryPicker } from './InventoryPicker';
 import { PropertyDialog, propertyDialogButton } from './PropertyDialog';
 import './PropertyInventoryPanel.css';
+import { BedAvailability, UpcomingVacancies } from './BedAvailability';
+import { BedReservations } from './BedReservations';
+import { useAvailabilityRefresh } from './availability';
 
 // ─── status helpers ───────────────────────────────────────────────────────────
 const STATUS_META = {
@@ -69,8 +72,14 @@ function OverviewTab({
     { label: 'Floors', value: summary.totalFloors, tone: 'mint' },
     { label: 'Rooms', value: summary.totalRooms, tone: 'blue' },
     { label: 'Total beds', value: summary.totalBeds, tone: 'lavender' },
-    { label: 'Available', value: summary.availableBeds, tone: 'green' },
+    { label: 'Available now', value: summary.availableBeds, tone: 'green' },
     { label: 'Occupied', value: summary.occupiedBeds, tone: 'rose' },
+    ...(summary.totalOperationalBeds === undefined ? [] : [
+      { label: 'Operational beds', value: summary.totalOperationalBeds, tone: 'mint' },
+      { label: 'Future reserved beds', value: summary.futureReservedBeds ?? 0, tone: 'amber' },
+      { label: 'Upcoming vacancies', value: summary.upcomingVacancies ?? 0, tone: 'green' },
+      { label: 'Checkout overdue', value: summary.checkoutOverdue ?? 0, tone: 'rose' },
+    ]),
     { label: 'Maintenance', value: summary.maintenanceBeds, tone: 'amber' },
     { label: 'Inactive', value: summary.inactiveBeds, tone: 'slate' },
   ] : [];
@@ -518,7 +527,7 @@ function BedsTab({
             <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className="mt-1 min-h-11 w-full rounded-lg border bg-white px-2 dark:bg-slate-900">
               <option value="">All statuses</option>
               <option value="AVAILABLE">AVAILABLE</option>
-              <option value="OCCUPIED">OCCUPIED</option>
+              <option value="OCCUPIED">OCCUPIED</option><option value="RESERVED">RESERVED</option>
               <option value="MAINTENANCE">MAINTENANCE</option>
               <option value="INACTIVE">INACTIVE</option>
             </select>
@@ -534,7 +543,7 @@ function BedsTab({
       {!loading && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((row) => {
-            const effStatus = (row.effective_status ?? row.status ?? 'INACTIVE') as string;
+            const effStatus = (row.occupancy_status ?? row.effective_status ?? row.status ?? 'INACTIVE') as string;
             const meta = statusMeta(effStatus);
             const Icon = meta.icon;
             return (
@@ -549,6 +558,7 @@ function BedsTab({
                   {row.room_number} · {row.floor_name} · {row.sharing_name}
                 </p>
                 <p className="text-xs text-slate-500">Code: {row.code}</p>
+                <BedAvailability bed={row} />
                 <div className="mt-2 space-y-0.5 text-xs">
                   <p>Monthly: {moneyDisplayFull(row.effective_monthly_rent, row.monthly_source)}</p>
                   <p>Daily: {moneyDisplayFull(row.effective_daily_rent, row.daily_source)}</p>
@@ -729,6 +739,8 @@ export function PropertyInventoryPanel({
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const availabilityRevision = useAvailabilityRefresh();
+  useEffect(() => setRefresh(value => value + 1), [availabilityRevision]);
   const [sharingCount, setSharingCount] = useState(0);
   const [sharingLoading, setSharingLoading] = useState(true);
   const [sharingError, setSharingError] = useState('');
@@ -905,6 +917,8 @@ export function PropertyInventoryPanel({
             />
       )}
 
+      {tab === 'overview' && !summaryLoading && !summaryError && summary?.upcomingAvailability && <UpcomingVacancies propertyId={propertyId} groups={summary.upcomingAvailability} />}
+      {tab === 'overview' && !readOnly && <BedReservations propertyId={propertyId} />}
       {tab === 'inventory' && inventorySection === 'floors' && (
         <FloorsTab
           propertyId={propertyId}

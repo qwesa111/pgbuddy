@@ -3,7 +3,13 @@ import { supabase } from '../../lib/supabase';
 import { queryClient } from '../../lib/queryClient';
 
 export type InventoryKind = 'floors' | 'sharing' | 'rooms' | 'beds';
+export interface UpcomingAvailability { date: string; count: number; sharingTypeId?: string; sharingTypeName?: string }
 export type InventoryRow = {
+  occupancy_status?: string; available_now?: boolean; occupant_name?: string | null;
+  occupant_stay_type?: string | null; occupant_joining_date?: string | null; occupant_days?: number | null;
+  planned_checkout?: string | null; expected_availability_date?: string | null; next_reservation_date?: string | null;
+  checkout_overdue_days?: number; checkout_due_today?: boolean; completed_days?: number | null; remaining_days?: number | null;
+  reservation_conflict?: boolean; reservation_count?: number;
   id: string; property_id: string; name?: string; floor_number?: number; display_order?: number;
   description?: string | null; active?: boolean; archived_at?: string | null; capacity?: number;
   room_number?: string; floor_id?: string; room_id?: string; sharing_type_id?: string; ac?: boolean;
@@ -19,6 +25,9 @@ export type InventoryRow = {
   reservedBeds?: number; maintenanceBeds?: number; inactiveBeds?: number; occupancyPercent?: number;
 };
 export interface InventorySummary {
+  totalOperationalBeds?: number; futureReservedBeds?: number; upcomingVacancies?: number;
+  checkoutOverdue?: number; checkoutDueToday?: number; reservationConflicts?: number;
+  upcomingAvailability?: UpcomingAvailability[]; availabilityAsOf?: string;
   totalFloors: number; totalRooms: number; totalBeds: number; availableBeds: number;
   occupiedBeds: number; reservedBeds: number; maintenanceBeds: number; inactiveBeds: number;
   occupancyPercent: number;
@@ -26,9 +35,13 @@ export interface InventorySummary {
   minRent: string | null; maxRent: string | null;
 }
 export interface PublicInventory {
+  dailyAvailableNow?: number; monthlyAvailableNow?: number; availabilityAsOf?: string;
+  nextExpectedAvailabilityDate?: string | null;
   availableBeds: number;
   sharingTypes: {
     name: string; capacity: number; availableBeds: number;
+    sharingTypeId?: string; totalOperationalBeds?: number; dailyAvailableNow?: number; monthlyAvailableNow?: number;
+    nextExpectedAvailabilityDate?: string | null; upcomingAvailability?: UpcomingAvailability[];
     minRent: string | null; maxRent: string | null;
     dailyMinRent: string | null; dailyMaxRent: string | null;
     acAvailable: boolean; facilities: string[];
@@ -36,7 +49,7 @@ export interface PublicInventory {
 }
 
 export const inventorySummary = (propertyId: string) =>
-  cachedRpc<InventorySummary>('get_property_inventory_summary_v1', { p_property_id: propertyId });
+  cachedRpc<InventorySummary>('get_property_inventory_summary_v1', { p_property_id: propertyId }, 0);
 
 export const inventoryPage = (
   propertyId: string,
@@ -51,19 +64,27 @@ export const inventoryPage = (
     p_limit: limit,
     p_offset: offset,
     p_filters: filters,
-  });
+  }, 0);
 
 export const publicInventory = (propertyId: string) =>
   cachedRpc<PublicInventory | null>('get_public_property_inventory_v2', {
     p_property_id: propertyId,
-  });
+  }, 0);
 
-export function invalidateInventory(propertyId: string): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (query) =>
-      query.queryKey[0] === 'property' &&
-      (query.queryKey[3] as Record<string, unknown> | undefined)?.p_property_id === propertyId,
+export const publicInventoryBatch = (propertyIds: string[]) =>
+  cachedRpc<Record<string, PublicInventory | null>>('get_public_property_availability_batch_v1', {
+    p_property_ids: [...new Set(propertyIds)].slice(0, 50),
+  }, 0);
+
+export async function invalidateInventory(propertyId: string): Promise<void> {
+  await queryClient.invalidateQueries({
+    predicate: (query) => {
+      const args = query.queryKey[3] as Record<string, unknown> | undefined;
+      return query.queryKey[0] === 'property' && (args?.p_property_id === propertyId ||
+        (Array.isArray(args?.p_property_ids) && args.p_property_ids.includes(propertyId)));
+    },
   });
+  window.dispatchEvent(new Event('inventory-updated'));
 }
 
 export async function inventoryWrite(

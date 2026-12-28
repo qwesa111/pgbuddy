@@ -1,21 +1,45 @@
 import React, { useEffect, useState } from 'react';
 import { InventoryOption, Page, Terms, TermsInput, inr, onboardingError, onboardingRpc } from './onboardingApi';
 
-function InventorySelect({ id, kind, filters, value, onChange, disabled, title }: { id: string; kind: string; filters: Record<string,string>; value: string; onChange: (id: string) => void; disabled?: boolean; title: string }) {
+function InventorySelect({ id, kind, filters, value, onChange, disabled, title, ownerQr, terms }: {
+  id: string; kind: string; filters: Record<string,string>; value: string;
+  onChange: (id: string) => void; disabled?: boolean; title: string;
+  ownerQr?: boolean; terms?: TermsInput;
+}) {
   const [page, setPage] = useState(0); const [result, setResult] = useState<Page<InventoryOption>>({ items: [], total: 0 }); const [loading, setLoading] = useState(false); const [error, setError] = useState(''); const [retry, setRetry] = useState(0);
   const key = JSON.stringify(filters);
-  useEffect(() => setPage(0), [key, id]);
+  const termsKey = ownerQr && terms
+    ? JSON.stringify({ joiningDate: terms.joiningDate, stayType: terms.stayType, days: terms.days })
+    : '';
+  useEffect(() => setPage(0), [key, termsKey, id]);
   useEffect(() => {
     let active = true; if (disabled) { setResult({ items: [], total: 0 }); return; } setLoading(true); setError('');
-    void onboardingRpc<Page<InventoryOption>>('tenant_onboarding_inventory_v1', { p_id: id, p_kind: kind, p_filters: JSON.parse(key), p_offset: page * 30, p_limit: 30 }).then((data) => { if (active) setResult(data); }).catch((reason) => { if (active) setError(onboardingError(reason)); }).finally(() => { if (active) setLoading(false); });
+    const request = ownerQr
+      ? termsKey
+        ? onboardingRpc<Page<InventoryOption>>('owner_joining_inventory_v1', {
+          p_id: id, p_kind: kind, p_terms: JSON.parse(termsKey), p_filters: JSON.parse(key), p_offset: page * 30, p_limit: 30,
+        })
+        : Promise.reject(new Error('Joining dates and stay terms are required to check bed availability.'))
+      : onboardingRpc<Page<InventoryOption>>('tenant_onboarding_inventory_v1', {
+        p_id: id, p_kind: kind, p_filters: JSON.parse(key), p_offset: page * 30, p_limit: 30,
+      });
+    void request.then((data) => { if (active) setResult(data); }).catch((reason) => { if (active) setError(onboardingError(reason)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id, kind, key, page, disabled, retry]);
-  return <label>{title}<select value={value} disabled={disabled || loading || !!error} onChange={(event) => onChange(event.target.value)}><option value="">{loading ? 'Loading available inventory...' : `Select ${title.toLowerCase()}`}</option>{value && !result.items.some((row) => row.id === value) && <option value={value}>Previously selected (availability will be checked)</option>}{result.items.map((row) => <option key={row.id} value={row.id}>{row.label}{row.capacity ? ` · ${row.capacity} sharing` : ''}{row.available != null ? ` · ${row.available} beds · ${row.ac ? 'AC' : 'Non-AC'}` : ''}{kind === 'beds' ? ` · Monthly ${inr(row.monthly)} / Daily ${inr(row.daily)}` : ''}</option>)}</select>{error && <span role="alert">{error} <button type="button" onClick={() => setRetry((n) => n + 1)}>Retry</button></span>}{!loading && !disabled && !error && !result.total && <small>No available {title.toLowerCase()} found.</small>}{result.total>30 && <span className="on-pager"><button type="button" disabled={!page} onClick={() => setPage(page-1)}>Previous</button><span>Page {page+1}</span><button type="button" disabled={(page+1)*30>=result.total} onClick={() => setPage(page+1)}>Next</button></span>}</label>;
+  }, [id, kind, key, page, disabled, retry, ownerQr, termsKey]);
+  return <label>{title}<select value={value} disabled={disabled || loading || !!error} onChange={(event) => onChange(event.target.value)}><option value="">{loading ? 'Checking eligible inventory...' : `Select ${title.toLowerCase()}`}</option>{value && !result.items.some((row) => row.id === value) && <option value={value} disabled={ownerQr}>Previously selected (availability will be checked)</option>}{result.items.map((row) => <option key={row.id} value={row.id} disabled={ownerQr && row.eligible === false}>{row.label}{row.capacity ? ` · ${row.capacity} sharing` : ''}{row.available != null ? ` · ${row.available} beds · ${row.ac ? 'AC' : 'Non-AC'}` : ''}{kind === 'beds' ? ` · Monthly ${inr(row.monthly)} / Daily ${inr(row.daily)}` : ''}{ownerQr && row.availabilityLabel ? ` · ${row.availabilityLabel}` : ''}</option>)}</select>{error && <span role="alert">{error} <button type="button" onClick={() => setRetry((n) => n + 1)}>Retry</button></span>}{!loading && !disabled && !error && !result.total && <small>{ownerQr ? 'No matching inventory found.' : `No available ${title.toLowerCase()} found.`}</small>}{result.total>30 && <span className="on-pager"><button type="button" disabled={!page} onClick={() => setPage(page-1)}>Previous</button><span>Page {page+1}</span><button type="button" disabled={(page+1)*30>=result.total} onClick={() => setPage(page+1)}>Next</button></span>}</label>;
 }
-export function RoomRentFields({ id, owner, initial, input, setInput, onQuote }: { id: string; owner: boolean; initial?: Terms | null; input: TermsInput; setInput: (value: TermsInput) => void; onQuote: (value: Terms | null) => void }) {
+export function RoomRentFields({ id, owner, initial, input, setInput, onQuote, ownerQr = false }: {
+  id: string; owner: boolean; initial?: Terms | null; input: TermsInput;
+  setInput: (value: TermsInput) => void; onQuote: (value: Terms | null) => void;
+  ownerQr?: boolean;
+}) {
   const [sharing, setSharing] = useState(initial?.sharingId || ''); const [floor, setFloor] = useState(initial?.floorId || ''); const [room, setRoom] = useState(initial?.roomId || ''); const [bed, setBed] = useState(initial?.bedId || '');
   const [discount, setDiscount] = useState(Boolean(initial && initial.baseRent !== initial.agreedRent && owner)); const [quote, setQuote] = useState<Terms | null>(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(false); const [retry,setRetry]=useState(0);
   const key = JSON.stringify({ ...input, agreedRent: owner && discount ? input.agreedRent : undefined });
+  const requestedPeriod = `${input.joiningDate}:${input.stayType}:${input.stayType === 'DAILY' ? input.days ?? 1 : ''}`;
+  useEffect(() => {
+    if (ownerQr) { setBed(''); setQuote(null); onQuote(null); }
+  }, [ownerQr, requestedPeriod, onQuote]);
   useEffect(() => {
     let active = true; setQuote(null); onQuote(null); setError(''); if (!bed) return;
     setLoading(true); const timer = window.setTimeout(() => {
@@ -25,10 +49,10 @@ export function RoomRentFields({ id, owner, initial, input, setInput, onQuote }:
   }, [id, bed, key, retry, onQuote]);
   const reset = () => { setFloor(''); setRoom(''); setBed(''); };
   return <div className="on-fields"><label>Joining Date<input required type="date" value={input.joiningDate} onChange={(e) => setInput({ ...input, joiningDate: e.target.value })} /></label><label>Stay Type<select value={input.stayType} onChange={(e) => setInput({ ...input, stayType: e.target.value as TermsInput['stayType'], agreedRent: undefined })}><option value="MONTHLY">Monthly</option><option value="DAILY">Daily</option></select></label>{input.stayType==='DAILY' && <><label>Number of Days<input type="number" min="1" max="3650" step="1" required value={input.days ?? 1} onChange={(e) => setInput({ ...input, days: Number(e.target.value) })} /></label><small>Checkout is the joining date plus the number of nights. It is a planned date; it does not release the bed automatically.</small></>}
-    <InventorySelect id={id} kind="sharing" filters={{}} title="Sharing Type" value={sharing} onChange={(value) => { setSharing(value); reset(); }} />
-    <InventorySelect id={id} kind="floors" filters={{ sharingId: sharing }} title="Floor" value={floor} disabled={!sharing} onChange={(value) => { setFloor(value); setRoom(''); setBed(''); }} />
-    <InventorySelect id={id} kind="rooms" filters={{ sharingId: sharing, floorId: floor }} title="Room" value={room} disabled={!floor} onChange={(value) => { setRoom(value); setBed(''); }} />
-    <InventorySelect id={id} kind="beds" filters={{ sharingId: sharing, floorId: floor, roomId: room }} title="Bed" value={bed} disabled={!room} onChange={setBed} />
+    <InventorySelect id={id} kind="sharing" filters={{}} title="Sharing Type" value={sharing} ownerQr={ownerQr} terms={input} onChange={(value) => { setSharing(value); reset(); }} />
+    <InventorySelect id={id} kind="floors" filters={{ sharingId: sharing }} title="Floor" value={floor} ownerQr={ownerQr} terms={input} disabled={!sharing} onChange={(value) => { setFloor(value); setRoom(''); setBed(''); }} />
+    <InventorySelect id={id} kind="rooms" filters={{ sharingId: sharing, floorId: floor }} title="Room" value={room} ownerQr={ownerQr} terms={input} disabled={!floor} onChange={(value) => { setRoom(value); setBed(''); }} />
+    <InventorySelect id={id} kind="beds" filters={{ sharingId: sharing, floorId: floor, roomId: room }} title="Bed" value={bed} ownerQr={ownerQr} terms={input} disabled={!room} onChange={setBed} />
     {owner && <><label className="on-check"><input type="checkbox" checked={discount} onChange={(e) => { setDiscount(e.target.checked); setInput({ ...input, agreedRent: undefined }); }} /> Apply Rent Discount</label>{discount && <label>After Discount Price (₹)<input type="number" min="0" step="0.01" max={quote?.baseRent} value={input.agreedRent ?? ''} onChange={(e) => setInput({ ...input, agreedRent: e.target.value })} /></label>}</>}
     {loading && <p role="status">Checking current price and availability...</p>}{error && <p role="alert">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Refresh availability</button></p>}
     {quote && <TermsSummary terms={quote} />}{!owner && <p className="on-notice">Your selection is a preference. No bed is reserved or occupied until the owner approves your request.</p>}

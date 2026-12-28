@@ -9,7 +9,11 @@ export interface CurrentStayRent { base_rent: number; agreed_rent: number; disco
 export interface OnboardingDetail { id: string; property_id: string; propertyName: string; source: 'MANUAL' | 'QR'; status: string; user_id: string | null; full_name: string; email: string; mobile: string; alternate_mobile: string | null; joining_date: string; stay_type: 'MONTHLY' | 'DAILY'; days: number | null; requested_terms: Terms | null; proposed_terms: Terms | null; proposal_version: number; accepted_version: number | null; consent_at: string | null; rejection_reason: string | null; submitted_at: string | null; created_at: string; media: MediaItem[]; history: Array<{ event: string; created_at: string; detail: Record<string, unknown> }>; stay: (CurrentStayRent & { id: string; terms: Terms; status: string }) | null }
 export interface OnboardingRow { id: string; stayId: string | null; fullName: string; mobile: string; propertyName: string; propertyId: string; status: string; source: string; joiningDate: string; stayType: string; currentStayType?: 'MONTHLY' | 'DAILY' | null; baseRent?: number | null; agreedRent?: number | null; discount?: number | null; stayUpdatedAt?: string | null; submittedAt: string; createdAt: string; terms: Terms | null; stayStatus: string | null; accountStatus: string }
 export interface Page<T> { items: T[]; total: number; counts?: { pending: number; approved: number; rejected: number; all: number } }
-export interface InventoryOption { id: string; label: string; capacity?: number; available?: number; ac?: boolean; monthly?: string | null; daily?: string | null; deposit?: string | null }
+export interface InventoryOption {
+  id: string; label: string; capacity?: number; available?: number; ac?: boolean;
+  monthly?: string | null; daily?: string | null; deposit?: string | null;
+  eligible?: boolean; availabilityLabel?: string;
+}
 export interface Policy { imageBytes: number; pdfBytes: number; documentFiles: number; photoFiles: number; uploadSeconds: number; consentVersion: string }
 export interface Draft { id: string; propertyId: string; propertyName: string; policy: Policy }
 export const documentTypes = { AADHAAR: 'Aadhaar (prefer masked)', PAN: 'PAN Card', DRIVING_LICENCE: 'Driving Licence', VOTER_ID: 'Voter ID', PASSPORT: 'Passport', OTHER: 'Other Government ID' };

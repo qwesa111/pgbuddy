@@ -1,5 +1,13 @@
 # Phase 1 Supabase setup
 
+## Unified bed availability and reservations
+
+`migrations/20270131000000_unified_bed_availability_and_reservations.sql` is a source-only incremental migration. It depends on the existing operational property inventory, tenant onboarding/allocation, and transfer contracts. It adds shared owner/public availability RPCs and a reservation table with database-enforced date-range overlap, allocation, transfer, and request-closure safeguards. Multiple open reservations may share a bed only when their date ranges do not overlap. The matching frontend calls the new RPCs; apply the reviewed migration in staging before publishing that frontend. No Edge Function deployment is required.
+
+Reservations are separate from occupancy and billing. A reservation behind an active daily stay must begin on or after its planned checkout, but actual checkout is still required before activating the incoming tenant. Stay extensions and stay-type changes that overlap a reservation are blocked; the owner must use the existing Transfer Tenant workflow or explicitly cancel the conflicting reservation. Reservations are never cancelled automatically, and a joining request with an open reservation cannot be closed until that reservation is explicitly cancelled. Monthly checkout scheduling is not included. Public RPCs return aggregate availability only; occupant details remain owner-authorized.
+
+Hosted migration history remains unreconciled. Do not infer that this migration or its dependencies are missing, execute SQL, or deploy without a fresh read-only reconciliation and explicit staging approval. No hosted SQL, deployment, or staging validation is implied by this source change.
+
 ## Current property module/inventory continuation
 
 The latest source-only continuation adds M26 at `migrations/20261223000000_property_food_save_and_inventory_status_guard.sql`. M24 (`20261221000000_property_module_edit_completion.sql`) and M25 (`20261222000000_property_operational_inventory.sql`) are also present locally. Hosted application state is unknown and migration history remains unreconciled; these files must not be used to infer which migrations are missing or authorize execution.

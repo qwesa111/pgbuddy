@@ -1,5 +1,13 @@
 # Property implementation status
 
+## Unified bed availability and reservations — source-only
+
+`supabase/migrations/20270131000000_unified_bed_availability_and_reservations.sql` adds the shared bed-availability contract, owner inventory/reservation RPCs, public aggregate availability, and reservation lifecycle safeguards. The Owner QR approval UI checks inventory against joining terms and creates a reservation for future joining dates; it does not start occupancy or billing. Manual onboarding remains unchanged. Public availability remains aggregate-only, while occupant details are owner-only.
+
+Reservations on one bed may have multiple open date ranges when they do not overlap. A new reservation may start behind an active daily stay only on or after its planned checkout; that date does not release the bed, and activation still requires actual checkout. Database date-range guards protect concurrent reservations, assignments and transfer destinations. An active stay extension or stay-type change that overlaps a reservation is blocked with instructions to use Transfer Tenant or explicitly cancel the conflicting reservation; no automatic transfer or cancellation occurs. A joining request with an open reservation must be explicitly cancelled after the reservation is cancelled. Sharing, owner inventory and public availability use the same date-range rules. Monthly stays still have no scheduled checkout. No Edge Function code changed.
+
+This is a source-only migration and frontend update. No hosted SQL, migration-history reconciliation, deployment, or staging validation was performed. Reconcile the hosted migration ledger and obtain explicit staging approval before applying; publish the matching frontend only after the new RPCs are available and staging checks pass.
+
 ## Phase 4 targeted corrections — M27/M28 source complete
 
 The three requested corrections are consolidated directly into M27 (`20261224000000_tenant_onboarding_and_allocation.sql`) and M28 (`20261225000000_tenant_private_media.sql`). No M29 migration exists. The user-confirmed hosted baseline is M1–M26 manually applied, 32 public tables, 32 RLS-enabled tables, 7 Edge Functions and 2 R2 buckets. Migration ledger reconciliation remains pending.
