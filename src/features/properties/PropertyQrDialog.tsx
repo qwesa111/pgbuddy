@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Download, ExternalLink, Printer, QrCode, Share2 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { PropertyDialog, propertyDialogButton } from './PropertyDialog';
 import { getPropertyQrMetadata, getPublicPropertyQrMetadata, requestPropertyQrGeneration } from './propertyApi';
 import type { PropertyQrMetadata, PropertyQrStatus } from './propertyApi';
-import { downloadQr, fetchQrFile, printQr } from './propertyQrSharing';
+import { downloadQr, fetchQrFile, printQr, propertyQrImageUrl } from './propertyQrSharing';
+import { publicAppUrl } from '../../lib/appUrl';
 
 export function PropertyQrDialog({ propertyId, propertyName, propertyCode, propertyCategory, locality, city,
   initialStatus, canGenerate, role, onUpdated, onClose }: {
@@ -34,10 +35,14 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
   const [file, setFile] = useState<File | null>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const repairInProgress = useRef(new Set<string>());
   const name = metadata?.propertyName || propertyName || 'PG';
-  const joinUrl = metadata?.onboardingUrl ?? '';
+  const canonicalJoinUrl = metadata?.token ? publicAppUrl(`/join-pg/${metadata.token}`) : '';
+  const joinUrl = canonicalJoinUrl || metadata?.onboardingUrl || '';
+  const needsCanonicalRefresh = Boolean(metadata?.status === 'READY' && canonicalJoinUrl
+    && metadata.onboardingUrl !== canonicalJoinUrl);
   const status = metadata?.status ?? initialStatus ?? 'NOT_GENERATED';
-  const ready = status === 'READY' && !!metadata?.imageUrl && !!joinUrl;
+  const ready = status === 'READY' && !!metadata?.imageUrl && !!joinUrl && !needsCanonicalRefresh;
   const invitation = `${t('Join this PG through PG Buddy.', 'PG Buddy ద్వారా ఈ PGలో చేరండి.', 'PG Buddy के माध्यम से इस PG से जुड़ें.')}\n\n${name}\n${joinUrl}`;
   const title = t('Permanent PG QR', 'శాశ్వత PG QR', 'स्थायी PG QR');
   const close = t('Close', 'మూసివేయి', 'बंद करें');
@@ -47,10 +52,34 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
   const loadMetadata = useCallback(async () => {
     setLoading(true); setError(''); setMetadata(null);
     try {
-      const next = role === 'tenant'
+      let next = role === 'tenant'
         ? (await getPublicPropertyQrMetadata([propertyId], true))[0]
         : await getPropertyQrMetadata(propertyId);
       if (!next) throw new Error('This PG QR is currently unavailable.');
+      const expectedJoinUrl = next.token ? publicAppUrl(`/join-pg/${next.token}`) : '';
+      if (role !== 'tenant' && next.status === 'READY' && next.onboardingEligible
+        && expectedJoinUrl && next.onboardingUrl !== expectedJoinUrl) {
+        const repairKey = `${propertyId}:${expectedJoinUrl}`;
+        setMetadata({ ...next, status: 'PENDING', imageUrl: null, onboardingUrl: expectedJoinUrl });
+        if (repairInProgress.current.has(repairKey)) {
+          setNotice(t('The permanent QR is being refreshed. Refresh shortly.', 'శాశ్వత QR నవీకరించబడుతోంది. కొద్దిసేపటికి రిఫ్రెష్ చేయండి.', 'स्थायी QR अपडेट हो रहा है. थोड़ी देर में रीफ़्रेश करें.'));
+          return;
+        }
+        repairInProgress.current.add(repairKey);
+        try {
+          const result = await requestPropertyQrGeneration(propertyId);
+          if (result.status !== 'READY') {
+            setNotice(t('The permanent QR refresh is in progress. Refresh shortly.', 'శాశ్వత QR నవీకరణ జరుగుతోంది. కొద్దిసేపటికి రిఫ్రెష్ చేయండి.', 'स्थायी QR अपडेट जारी है. थोड़ी देर में रीफ़्रेश करें.'));
+            return;
+          }
+          next = await getPropertyQrMetadata(propertyId);
+          if (next.status !== 'READY' || next.onboardingUrl !== expectedJoinUrl || !next.imageUrl) {
+            throw new Error('The QR refresh completed without returning the canonical joining link. Refresh and retry.');
+          }
+        } finally {
+          repairInProgress.current.delete(repairKey);
+        }
+      }
       setMetadata(next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'QR details could not be loaded.');
@@ -112,7 +141,7 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
   const print = async () => {
     if (!metadata) return;
     setBusy(true); setError('');
-    try { await printQr(metadata, name, heading, instructions); }
+    try { await printQr({ ...metadata, onboardingUrl: joinUrl }, name, heading, instructions); }
     catch { setError(t('Printing unavailable. Download the PNG to print it.', 'ప్రింట్ అందుబాటులో లేదు. PNG డౌన్‌లోడ్ చేసి ప్రింట్ చేయండి.', 'प्रिंट उपलब्ध नहीं. PNG डाउनलोड करके प्रिंट करें.')); }
     finally { setBusy(false); }
   };
@@ -126,7 +155,7 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
           <p className="text-lg font-bold text-emerald-700">PG Buddy</p><p className="font-semibold">{name}</p>
           <p className="text-xs">{propertyCode}</p><p className="mt-1 text-sm">{[propertyCategory, locality, city].filter(Boolean).join(' · ')}</p>
           {!imageLoaded && !imageFailed && <div className="mx-auto my-3 h-64 max-w-full w-64 animate-pulse bg-slate-100" />}
-          <img src={metadata!.imageUrl!} alt={`${title}: ${name}`} onLoad={() => setImageLoaded(true)} onError={() => { setImageFailed(true); setError(t('QR image unavailable. You can still share the joining link.', 'QR చిత్రం అందుబాటులో లేదు. చేరే లింక్ షేర్ చేయవచ్చు.', 'QR चित्र उपलब्ध नहीं. जुड़ने का लिंक शेयर कर सकते हैं.')); }} className={`mx-auto my-3 h-auto max-w-full w-72 bg-white p-2 ${!imageLoaded ? 'hidden' : ''}`} />
+          <img src={propertyQrImageUrl(metadata!)} alt={`${title}: ${name}`} onLoad={() => setImageLoaded(true)} onError={() => { setImageFailed(true); setError(t('QR image unavailable. You can still share the joining link.', 'QR చిత్రం అందుబాటులో లేదు. చేరే లింక్ షేర్ చేయవచ్చు.', 'QR चित्र उपलब्ध नहीं. जुड़ने का लिंक शेयर कर सकते हैं.')); }} className={`mx-auto my-3 h-auto max-w-full w-72 bg-white p-2 ${!imageLoaded ? 'hidden' : ''}`} />
           <p className="font-semibold">{heading}</p><p className="mt-1 text-xs text-emerald-700">{t('Ready', 'సిద్ధంగా ఉంది', 'तैयार')}</p>
         </div>
         {!metadata!.onboardingEligible && <p className="text-sm text-amber-700 dark:text-amber-300">{t('This permanent QR is preserved. The PG joining page is currently unavailable.', 'శాశ్వత QR భద్రంగా ఉంది. PG చేరే పేజీ ప్రస్తుతం అందుబాటులో లేదు.', 'स्थायी QR सुरक्षित है. PG जुड़ने का पेज अभी उपलब्ध नहीं है.')}</p>}
@@ -140,13 +169,15 @@ export function PropertyQrDialog({ propertyId, propertyName, propertyCode, prope
           <button type="button" onClick={() => void copyLink()} className={propertyDialogButton}><Copy className="mr-2 inline size-4" />{t('Copy Link', 'లింక్ కాపీ', 'लिंक कॉपी')}</button>
           <button type="button" disabled={busy || !imageLoaded} onClick={() => void print()} className={propertyDialogButton}><Printer className="mr-2 inline size-4" />{t('Print QR', 'QR ప్రింట్', 'QR प्रिंट')}</button>
           <a href={`https://wa.me/?text=${encodeURIComponent(invitation)}`} target="_blank" rel="noreferrer" className={propertyDialogButton}>WhatsApp</a>
-          <a href={metadata!.imageUrl!} target="_blank" rel="noreferrer" className={propertyDialogButton}><ExternalLink className="mr-2 inline size-4" />{t('Open PNG', 'PNG తెరవండి', 'PNG खोलें')}</a>
+          <a href={propertyQrImageUrl(metadata!)} target="_blank" rel="noreferrer" className={propertyDialogButton}><ExternalLink className="mr-2 inline size-4" />{t('Open PNG', 'PNG తెరవండి', 'PNG खोलें')}</a>
         </div>
       </>}
       {!loading && !ready && <div className="rounded-xl border border-dashed p-5 text-center">
         <QrCode className="mx-auto size-8 text-emerald-700" />
         <p className="mt-2 font-semibold">{status === 'PENDING' ? t('Generating', 'తయారవుతోంది', 'बन रहा है') : status === 'FAILED' ? t('Failed', 'విఫలమైంది', 'विफल') : t('QR unavailable / not generated', 'QR అందుబాటులో లేదు / తయారు కాలేదు', 'QR उपलब्ध नहीं / नहीं बना')}</p>
-        <p className="mt-2 text-sm text-slate-500">{t('An administrator can generate or retry the permanent QR after publication.', 'ప్రచురణ తర్వాత అడ్మినిస్ట్రేటర్ శాశ్వత QR తయారు చేయవచ్చు లేదా మళ్లీ ప్రయత్నించవచ్చు.', 'प्रकाशन के बाद एडमिन स्थायी QR बना सकता है या फिर कोशिश कर सकता है.')}</p>
+        <p className="mt-2 text-sm text-slate-500">{needsCanonicalRefresh
+          ? t('This permanent QR uses an outdated joining URL. Ask the property owner to refresh it before sharing.', 'ఈ శాశ్వత QR పాత చేరే లింక్‌ను ఉపయోగిస్తోంది. షేర్ చేయడానికి ముందు యజమానిని రిఫ్రెష్ చేయమని అడగండి.', 'यह स्थायी QR पुराना जुड़ने का लिंक इस्तेमाल करता है. साझा करने से पहले मालिक से रीफ़्रेश करने को कहें.')
+          : t('An administrator can generate or retry the permanent QR after publication.', 'ప్రచురణ తర్వాత అడ్మినిస్ట్రేటర్ శాశ్వత QR తయారు చేయవచ్చు లేదా మళ్లీ ప్రయత్నించవచ్చు.', 'प्रकाशन के बाद एडमिन स्थायी QR बना सकता है या फिर कोशिश कर सकता है.')}</p>
         {role === 'admin' && canGenerate && status !== 'READY' && <button type="button" disabled={busy} onClick={() => void generate()} className="mt-4 min-h-11 rounded-lg bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50">{busy ? t('Generating…', 'తయారవుతోంది…', 'बन रहा है…') : status === 'FAILED' || status === 'PENDING' ? t('Retry QR', 'QR మళ్లీ ప్రయత్నించు', 'QR पुनः प्रयास') : t('Generate QR', 'QR తయారు చేయి', 'QR बनाएं')}</button>}
       </div>}
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</p>}

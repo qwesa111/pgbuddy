@@ -150,7 +150,7 @@ export async function putApprovedObject(
     Key: objectKey,
     Body: bytes,
     ContentType: contentType,
-    CacheControl: 'public, max-age=31536000, immutable',
+    CacheControl: 'public, max-age=60, must-revalidate',
   });
   await client.send(command, abortSignal ? { abortSignal } : undefined);
 }

@@ -137,7 +137,7 @@ export async function generatePropertyQr(
   propertyId: string,
 ): Promise<QrClaim> {
   const appBaseUrl = canonicalAppBaseUrl();
-  const { data, error } = await serviceClient.rpc('service_reserve_property_qr_generation_v1', {
+  const { data, error } = await serviceClient.rpc('service_reserve_property_qr_generation_v2', {
     p_property_id: propertyId,
     p_app_base_url: appBaseUrl,
   });

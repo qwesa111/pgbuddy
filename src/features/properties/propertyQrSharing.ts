@@ -2,12 +2,19 @@ import type { PropertyQrMetadata } from './propertyApi';
 
 export const qrFilename = (code: string) => `PG-Buddy-${code.replace(/[^a-zA-Z0-9-]/g, '-')}-QR.png`;
 
+export function propertyQrImageUrl(metadata: PropertyQrMetadata): string {
+  if (!metadata.imageUrl) return '';
+  const url = new URL(metadata.imageUrl);
+  if (metadata.generatedAt) url.searchParams.set('v', metadata.generatedAt);
+  return url.toString();
+}
+
 export async function fetchQrFile(metadata: PropertyQrMetadata): Promise<File> {
   if (!metadata.imageUrl) throw new Error('QR image unavailable');
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 15000);
   try {
-    const response = await fetch(metadata.imageUrl, { credentials: 'omit', signal: controller.signal });
+    const response = await fetch(propertyQrImageUrl(metadata), { credentials: 'omit', signal: controller.signal });
     if (!response.ok) throw new Error('QR image unavailable');
     const blob = await response.blob();
     if (blob.type.split(';')[0] !== 'image/png') throw new Error('Expected a PNG image');
@@ -54,7 +61,7 @@ export async function printQr(metadata: PropertyQrMetadata, name: string, headin
       img.onload = () => { window.clearTimeout(timeout); resolve(); };
       img.onerror = () => { window.clearTimeout(timeout); reject(new Error('Print image unavailable')); };
     });
-    img.src = metadata.imageUrl ?? '';
+    img.src = propertyQrImageUrl(metadata);
     for (const text of [instructions, metadata.onboardingUrl ?? '']) {
       const paragraph = doc.createElement('p'); paragraph.textContent = text; doc.body.append(paragraph);
     }
