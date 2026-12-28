@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdminNotificationRecord,
   AdvertiserAccount,
@@ -7,7 +7,6 @@ import {
   AuditLogEntry,
   Bed,
   BedStatus,
-  CheckoutRequest,
   ComplaintItem,
   DepositTransaction,
   FeaturedCampaign,
@@ -54,7 +53,6 @@ import {
   INITIAL_ADVERTISERS,
   INITIAL_AUDIT_LOGS,
   INITIAL_BEDS,
-  INITIAL_CHECKOUTS,
   INITIAL_COMPLAINTS,
   INITIAL_DEPOSIT_TRANSACTIONS,
   INITIAL_EVENTS,
@@ -98,6 +96,7 @@ import {
   DEMO_JOINING_REQUESTS,
   DEMO_PROPERTY_CONFIGS,
   DEMO_RENT_INVOICES,
+  DEMO_RENT_PAYMENTS,
   DEMO_ROOMS,
   DEMO_STAYS,
   DEMO_TENANTS,
@@ -105,11 +104,11 @@ import {
 } from '../data/onboardingDemoData';
 import { useAuth } from '../auth/AuthContext';
 import { supabase } from '../lib/supabase';
-import { toFrontendRole } from '../auth/roles';
 
 interface PGFinderContextValue {
   users: UserAccount[];
   currentUser: UserAccount | null;
+  setCurrentUserById: (id: string) => void;
   selectedCity: string;
   setSelectedCity: (city: string) => void;
   ownerSelectedPropertyId: string;
@@ -149,13 +148,15 @@ interface PGFinderContextValue {
   complaints: ComplaintItem[];
   notices: NoticeItem[];
   parcels: ParcelItem[];
-  checkouts: CheckoutRequest[];
   staff: StaffMember[];
   events: StartupEvent[];
   localBusinesses: LocalBusiness[];
   supportTickets: SupportTicket[];
   auditLogs: AuditLogEntry[];
   notifications: AppNotification[];
+  notificationsLoading: boolean;
+  notificationsError: string;
+  refreshNotifications: () => void;
 
   savedPropertyIds: string[];
   recentlyViewedIds: string[];
@@ -343,7 +344,8 @@ interface PGFinderContextValue {
     amount: number,
     method: RentPayment['method'],
     reference: string,
-    notes?: string
+    notes?: string,
+    paidDate?: string
   ) => { ok: boolean; message: string };
   reverseRentPayment: (paymentId: string, reason: string) => void;
   sendRentReminder: (invoiceId: string) => void;
@@ -394,12 +396,12 @@ interface PGFinderContextValue {
     assignedStaff?: string,
     ownerResponse?: string
   ) => void;
-  createNotice: (notice: Omit<NoticeItem, 'id' | 'publishedAt' | 'readByTenantIds'>) => void;
+  createNotice: (notice: Omit<NoticeItem, 'id' | 'publishedAt' | 'readByTenantIds'> & {
+    category?: string;
+  }) => Promise<void>;
   markNoticeRead: (noticeId: string, tenantId: string) => void;
   addParcel: (parcel: Omit<ParcelItem, 'id' | 'receivedAt'>) => void;
   updateParcelStatus: (parcelId: string, status: ParcelItem['status']) => void;
-  requestCheckout: (stayId: string, requestedDate: string) => void;
-  completeCheckout: (checkoutId: string, deductions: number, reason: string) => void;
   addStaffMember: (member: Omit<StaffMember, 'id'>) => void;
 
   createEvent: (evt: Omit<StartupEvent, 'id' | 'registeredCount'>) => void;
@@ -409,54 +411,41 @@ interface PGFinderContextValue {
 
   createSupportTicket: (ticket: Omit<SupportTicket, 'id' | 'createdAt' | 'status' | 'lastReply'>) => void;
   updateTicketStatus: (ticketId: string, status: SupportTicket['status'], reply?: string) => void;
-  markNotificationRead: (id: string) => void;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
 
 const PGFinderContext = createContext<PGFinderContextValue | undefined>(undefined);
 
 export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { session, account, refreshAccount } = useAuth();
   const initialUsers = [...INITIAL_USERS, ...DEMO_TENANTS];
   const [users, setUsers] = useState<UserAccount[]>(initialUsers);
+  const { user: authUser, profile: authProfile, role: authRole, updateProfile: updateAuthProfile, signOut } = useAuth();
+  const [currentUserId, setCurrentUserId] = useState<string>('');
   const currentUser = useMemo<UserAccount | null>(() => {
-    if (
-      !session ||
-      !account ||
-      !account.email_confirmed ||
-      account.registration_status !== 'COMPLETED' ||
-      !account.role
-    ) {
-      return null;
-    }
-
-    const name = account.full_name || account.email.split('@')[0];
-    const role: UserRole = toFrontendRole(account.role);
-    const languagePreference =
-      account.preferred_language === 'te'
+    if (authUser && authProfile) {
+      const name = authProfile.full_name || authUser.email || 'User';
+      const language = authProfile.preferred_language === 'te'
         ? 'Telugu'
-        : account.preferred_language === 'hi'
+        : authProfile.preferred_language === 'hi'
           ? 'Hindi'
           : 'English';
-
-    return {
-      id: account.user_id,
-      name,
-      email: account.email,
-      mobile: account.mobile_number || '',
-      role,
-      status: account.account_status === 'ACTIVE' ? 'Active' : 'Suspended',
-      city: account.city || 'Bengaluru',
-      registeredAt: account.created_at.slice(0, 10),
-      avatarInitials: name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0].toUpperCase())
-        .join('') || 'PG',
-      languagePreference,
-      assignedAdminRole: role === 'SUPER_ADMIN' ? account.admin_permissions.join(', ') : undefined,
-    };
-  }, [account, session]);
+      return {
+        id: authUser.id,
+        name,
+        email: authUser.email || '',
+        mobile: authProfile.mobile_number,
+        role: authRole || 'TENANT',
+        status: authProfile.account_status === 'ACTIVE' ? 'Active' : 'Suspended',
+        city: authProfile.city || '',
+        registeredAt: authProfile.created_at,
+        avatarInitials: name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+        languagePreference: language,
+      };
+    }
+    return users.find((u) => u.id === currentUserId) ?? null;
+  }, [authUser, authProfile, authRole, users, currentUserId]);
+  const setCurrentUserById = (id: string) => setCurrentUserId(id);
   const [selectedCity, setSelectedCity] = useState<string>('Bengaluru');
   const [ownerSelectedPropertyId, setOwnerSelectedPropertyId] = useState<string>('ALL');
   const [tenantPreviewSearching, setTenantPreviewSearching] = useState<boolean>(false);
@@ -487,7 +476,10 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     ...INITIAL_RENT_INVOICES.filter((invoice) => invoice.propertyId === 'prop-4'),
     ...DEMO_RENT_INVOICES,
   ]);
-  const [rentPayments, setRentPayments] = useState<RentPayment[]>(INITIAL_RENT_PAYMENTS);
+  const [rentPayments, setRentPayments] = useState<RentPayment[]>([
+    ...INITIAL_RENT_PAYMENTS,
+    ...DEMO_RENT_PAYMENTS,
+  ]);
   const [depositTransactions, setDepositTransactions] = useState<DepositTransaction[]>(INITIAL_DEPOSIT_TRANSACTIONS);
   const [ownerExpenses, setOwnerExpenses] = useState<OwnerExpense[]>(INITIAL_OWNER_EXPENSES);
   const [maintenanceRequests, setMaintenanceRequests] = useState<MaintenanceRequest[]>(INITIAL_MAINTENANCE_REQUESTS);
@@ -505,7 +497,6 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [complaints, setComplaints] = useState<ComplaintItem[]>(INITIAL_COMPLAINTS);
   const [notices, setNotices] = useState<NoticeItem[]>(INITIAL_NOTICES);
   const [parcels, setParcels] = useState<ParcelItem[]>(INITIAL_PARCELS);
-  const [checkouts, setCheckouts] = useState<CheckoutRequest[]>(INITIAL_CHECKOUTS);
   const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF);
   const initialVisitorPolicies: VisitorPolicy[] = [
     { propertyId: 'prop-1', allowedFromTime: '08:00', allowedToTime: '21:00', maxVisitorsPerRequest: 4, overnightAllowed: true, overnightCheckoutTime: '10:00', requiresOwnerApproval: true, guestMealAllowed: true, caretakerCanApprove: false },
@@ -524,7 +515,155 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [localBusinesses] = useState<LocalBusiness[]>(INITIAL_LOCAL_BUSINESSES);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(INITIAL_SUPPORT_TICKETS);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
-  const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
+  const notificationUserId = authUser?.id ?? null;
+  const notificationUserIdRef = useRef(notificationUserId);
+  notificationUserIdRef.current = notificationUserId;
+  const [notificationInbox, setNotificationInbox] = useState<{
+    userId: string | null;
+    items: AppNotification[];
+    loading: boolean;
+    error: string;
+  }>({
+    userId: notificationUserId,
+    items: authUser ? [] : INITIAL_NOTIFICATIONS,
+    loading: Boolean(authUser),
+    error: '',
+  });
+  const notificationRefreshRequest = useRef<{
+    userId: string;
+    pending: boolean;
+    promise: Promise<void>;
+  } | null>(null);
+  const inboxMatchesUser = notificationInbox.userId === notificationUserId;
+  const notifications = inboxMatchesUser
+    ? notificationInbox.items
+    : notificationUserId ? [] : INITIAL_NOTIFICATIONS;
+  const notificationsLoading = notificationUserId !== null
+    && (!inboxMatchesUser || notificationInbox.loading);
+  const notificationsError = inboxMatchesUser ? notificationInbox.error : '';
+
+  const updateNotificationsForUser = (
+    expectedUserId: string | null,
+    update: React.SetStateAction<AppNotification[]>,
+  ) => {
+    if (notificationUserIdRef.current !== expectedUserId) return;
+    setNotificationInbox((current) => {
+      if (notificationUserIdRef.current !== expectedUserId) return current;
+      const currentItems = current.userId === expectedUserId
+        ? current.items
+        : expectedUserId ? [] : INITIAL_NOTIFICATIONS;
+      return {
+        ...current,
+        userId: expectedUserId,
+        items: typeof update === 'function' ? update(currentItems) : update,
+      };
+    });
+  };
+  const setNotifications = (update: React.SetStateAction<AppNotification[]>) => {
+    updateNotificationsForUser(notificationUserIdRef.current, update);
+  };
+
+  const loadNotifications = React.useCallback((userId: string): Promise<void> => {
+    if (notificationUserIdRef.current !== userId) return Promise.resolve();
+    const currentRequest = notificationRefreshRequest.current;
+    if (currentRequest?.userId === userId) {
+      currentRequest.pending = true;
+      return currentRequest.promise;
+    }
+
+    const request = { userId, pending: false, promise: Promise.resolve() };
+    notificationRefreshRequest.current = request;
+    request.promise = (async () => {
+      do {
+        request.pending = false;
+        setNotificationInbox((current) => notificationUserIdRef.current !== userId
+          ? current
+          : {
+              userId,
+              items: current.userId === userId ? current.items : [],
+              loading: true,
+              error: '',
+            });
+        try {
+          const { data, error } = await supabase.from('app_notifications')
+            .select('id,target_role,title,body,created_at,read_at,route,category,in_app_visible')
+            .eq('user_id', userId)
+            .eq('in_app_visible', true)
+            .order('created_at', { ascending: false })
+            .limit(100);
+          if (notificationUserIdRef.current !== userId) return;
+          if (error) {
+            setNotificationInbox((current) => current.userId !== userId
+              ? current
+              : { ...current, loading: false, error: error.message });
+          } else {
+            setNotificationInbox((current) => notificationUserIdRef.current !== userId
+              ? current
+              : {
+                  userId,
+                  items: (data || []).map((row) => ({
+                    id: row.id,
+                    targetRole: row.target_role,
+                    title: row.title,
+                    body: row.body,
+                    createdAt: new Date(row.created_at).toLocaleString('en-IN'),
+                    read: row.read_at !== null,
+                    route: row.route || undefined,
+                    category: row.category || undefined,
+                  })),
+                  loading: false,
+                  error: '',
+                });
+          }
+        } catch (failure) {
+          if (notificationUserIdRef.current === userId) {
+            setNotificationInbox((current) => current.userId !== userId
+              ? current
+              : {
+                  ...current,
+                  loading: false,
+                  error: failure instanceof Error
+                    ? failure.message
+                    : 'Notifications could not be loaded.',
+                });
+          }
+        }
+      } while (request.pending && notificationUserIdRef.current === userId);
+    })().finally(() => {
+      if (notificationRefreshRequest.current === request) {
+        notificationRefreshRequest.current = null;
+      }
+    });
+    return request.promise;
+  }, []);
+  const refreshNotifications = () => {
+    const userId = notificationUserIdRef.current;
+    if (userId) void loadNotifications(userId);
+  };
+
+  useEffect(() => {
+    const userId = authUser?.id ?? null;
+    if (!userId) {
+      setNotificationInbox({
+        userId: null,
+        items: INITIAL_NOTIFICATIONS,
+        loading: false,
+        error: '',
+      });
+      return;
+    }
+    const refreshNotifications = () => { void loadNotifications(userId); };
+    const refreshNotificationsOnResume = () => {
+      if (document.visibilityState === 'visible') refreshNotifications();
+    };
+    window.addEventListener('pgbuddy:notifications-refresh', refreshNotifications);
+    document.addEventListener('visibilitychange', refreshNotificationsOnResume);
+    void loadNotifications(userId);
+    return () => {
+      window.removeEventListener('pgbuddy:notifications-refresh', refreshNotifications);
+      document.removeEventListener('visibilitychange', refreshNotificationsOnResume);
+    };
+  }, [authUser?.id, loadNotifications]);
 
   const [unifiedDocuments, setUnifiedDocuments] = useState<UnifiedDocumentRecord[]>(INITIAL_UNIFIED_DOCUMENTS);
   const [planFeatures, setPlanFeatures] = useState<PlanFeature[]>(INITIAL_PLAN_FEATURES);
@@ -535,7 +674,6 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [advertisers, setAdvertisers] = useState<AdvertiserAccount[]>(INITIAL_ADVERTISERS);
   const [localAdCampaigns, setLocalAdCampaigns] = useState<LocalAdCampaign[]>(INITIAL_LOCAL_AD_CAMPAIGNS);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationRecord[]>(INITIAL_ADMIN_NOTIFICATIONS);
-
   const [savedPropertyIds, setSavedPropertyIds] = useState<string[]>(['prop-2', 'prop-4']);
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>(['prop-1', 'prop-2']);
   const [savedEventIds, setSavedEventIds] = useState<string[]>(['evt-1']);
@@ -592,39 +730,31 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const updateCurrentUserProfile = async (patch: Partial<UserAccount>) => {
-    if (!currentUser) throw new Error('You must be signed in to update your profile.');
-
-    const profilePatch: {
-      full_name?: string;
-      mobile_number?: string;
-      preferred_language?: 'en' | 'te' | 'hi';
-      city?: string;
-    } = {};
-    if (patch.name !== undefined) profilePatch.full_name = patch.name;
-    if (patch.mobile !== undefined) profilePatch.mobile_number = patch.mobile;
-    if (patch.city !== undefined) profilePatch.city = patch.city;
-    if (patch.languagePreference !== undefined) {
-      const language =
-        patch.languagePreference === 'English'
-          ? 'en'
-          : patch.languagePreference === 'Telugu'
-            ? 'te'
-            : patch.languagePreference === 'Hindi'
-              ? 'hi'
-              : undefined;
-      if (!language) throw new Error('That language is not supported for account profiles.');
-      profilePatch.preferred_language = language;
+    if (authUser) {
+      const result = await updateAuthProfile({
+        full_name: patch.name,
+        mobile_number: patch.mobile,
+        city: patch.city?.trim() || null,
+        preferred_language: patch.languagePreference === 'Telugu'
+          ? 'te'
+          : patch.languagePreference === 'Hindi'
+            ? 'hi'
+            : patch.languagePreference === 'English'
+              ? 'en'
+              : undefined,
+      });
+      if (result.message) throw new Error(result.message);
+      return;
     }
-
-    if (Object.keys(profilePatch).length === 0) return;
-    const { error } = await supabase.from('profiles').update(profilePatch).eq('id', currentUser.id);
-    if (error) throw new Error('Your profile could not be updated. Please try again.');
-    await refreshAccount();
+    if (!currentUser) throw new Error('You must be signed in to update your profile.');
+    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? { ...u, ...patch } : u)));
   };
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw new Error('Sign out failed. Please try again.');
+    if (authUser) {
+      await signOut();
+    }
+    setCurrentUserId('');
   };
 
   const toggleSaveProperty = (propertyId: string) => {
@@ -2152,10 +2282,16 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     amount: number,
     method: RentPayment['method'],
     reference: string,
-    notes?: string
+    notes?: string,
+    paidDate?: string
   ): { ok: boolean; message: string } => {
     const inv = rentInvoices.find((i) => i.id === invoiceId);
     if (!inv || amount <= 0) return { ok: false, message: 'Enter a valid positive payment amount.' };
+    const totalDue = inv.rentAmount + inv.additionalCharges;
+    const remainingBalance = Math.max(0, totalDue - inv.paidAmount);
+    if (amount > remainingBalance) {
+      return { ok: false, message: `Payment cannot exceed the remaining balance of ₹${remainingBalance.toLocaleString('en-IN')}.` };
+    }
     if (
       reference.trim() &&
       rentPayments.some((p) => !p.reversed && p.reference.toLowerCase() === reference.trim().toLowerCase())
@@ -2163,7 +2299,6 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return { ok: false, message: 'Duplicate transaction reference detected.' };
     }
 
-    const totalDue = inv.rentAmount + inv.additionalCharges;
     const nextPaid = Math.min(totalDue, inv.paidAmount + amount);
     const nextStatus: RentInvoice['status'] = nextPaid >= totalDue ? 'Paid' : 'Partially Paid';
 
@@ -2180,7 +2315,7 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       amount,
       method,
       reference: reference.trim() || `MAN-${Math.floor(100000 + Math.random() * 900000)}`,
-      paidAt: new Date().toISOString().slice(0, 10),
+      paidAt: paidDate || new Date().toISOString().slice(0, 10),
       recordedBy: currentUser?.name || 'PG Owner',
       notes,
       importedToPersonalTracker: autoImportConfirmedRent,
@@ -2552,7 +2687,21 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     );
   };
 
-  const createNotice = (notice: Omit<NoticeItem, 'id' | 'publishedAt' | 'readByTenantIds'>) => {
+  const createNotice = async (notice: Omit<NoticeItem, 'id' | 'publishedAt' | 'readByTenantIds'> & {
+    category?: string;
+  }) => {
+    if (authUser) {
+      const { error } = await supabase.rpc('owner_notice_publish_v1', {
+        p_property_id: notice.propertyId,
+        p_title: notice.title,
+        p_description: notice.message,
+        p_category: notice.category || 'General Notice',
+        p_priority: notice.priority === 'Important' ? 'IMPORTANT' : 'NORMAL',
+        p_idempotency_key: crypto.randomUUID(),
+      });
+      if (error) throw new Error(error.message);
+      refreshNotifications();
+    }
     setNotices((prev) => [
       {
         ...notice,
@@ -2585,64 +2734,6 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateParcelStatus = (parcelId: string, status: ParcelItem['status']) => {
     setParcels((prev) => prev.map((p) => (p.id === parcelId ? { ...p, status } : p)));
-  };
-
-  const requestCheckout = (stayId: string, requestedDate: string) => {
-    const stay = stays.find((s) => s.id === stayId);
-    const room = rooms.find((r) => r.id === stay?.roomId);
-    const bed = beds.find((b) => b.id === stay?.bedId);
-    if (!stay || !room || !bed) return;
-    const pendingRent = rentInvoices
-      .filter((i) => i.stayId === stayId)
-      .reduce((sum, i) => sum + Math.max(0, i.rentAmount + i.additionalCharges - i.paidAmount), 0);
-    setStays((prev) => prev.map((s) => (s.id === stayId ? { ...s, status: 'Checkout Requested' } : s)));
-    setCheckouts((prev) => [
-      {
-        id: `chk-${Date.now()}`,
-        stayId,
-        tenantId: stay.tenantId,
-        tenantName: stay.tenantName,
-        propertyId: stay.propertyId,
-        roomNumber: room.roomNumber,
-        bedCode: bed.bedCode,
-        requestedDate,
-        pendingRent,
-        depositHeld: stay.depositPaid,
-        proposedDeductions: 0,
-        status: 'Pending Review',
-      },
-      ...prev,
-    ]);
-    pushNotification('PG_OWNER', 'Checkout requested', `${stay.tenantName} requested checkout for ${requestedDate}.`, '/owner/tenants?tab=checkouts');
-  };
-
-  const completeCheckout = (checkoutId: string, deductions: number, reason: string) => {
-    const chk = checkouts.find((c) => c.id === checkoutId);
-    if (!chk) return;
-    setCheckouts((prev) =>
-      prev.map((c) =>
-        c.id === checkoutId ? { ...c, proposedDeductions: deductions, deductionReason: reason, status: 'Completed' } : c
-      )
-    );
-    const stay = stays.find((s) => s.id === chk.stayId);
-    setStays((prev) =>
-      prev.map((s) =>
-        s.id === chk.stayId
-          ? {
-              ...s,
-              status: 'Completed',
-              depositDeductions: deductions,
-              depositRefunded: Math.max(0, s.depositPaid - deductions),
-              depositStatus: 'Refunded',
-            }
-          : s
-      )
-    );
-    if (stay) {
-      setBeds((prev) =>
-        prev.map((b) => (b.id === stay.bedId ? { ...b, status: 'Available', tenantId: undefined } : b))
-      );
-    }
   };
 
   const addStaffMember = (member: Omit<StaffMember, 'id'>) => {
@@ -2719,8 +2810,31 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     );
   };
 
-  const markNotificationRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  const markNotificationRead = async (id: string) => {
+    const expectedUserId = authUser?.id ?? null;
+    if (expectedUserId) {
+      const { error } = await supabase.rpc('app_notification_mark_read_v1', { p_notification_id: id });
+      if (error) {
+        if (notificationUserIdRef.current === expectedUserId) {
+          setNotificationInbox((current) => current.userId === expectedUserId
+            ? { ...current, error: error.message }
+            : current);
+        }
+        throw new Error(error.message);
+      }
+    }
+    updateNotificationsForUser(expectedUserId, (prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+  };
+
+  const markAllNotificationsRead = async () => {
+    const expectedUserId = authUser?.id ?? null;
+    if (expectedUserId) {
+      const { error } = await supabase.rpc('app_notifications_mark_all_read_v1');
+      if (error) throw new Error(error.message);
+    }
+    updateNotificationsForUser(expectedUserId, (prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   return (
@@ -2728,6 +2842,7 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       value={{
         users,
         currentUser,
+        setCurrentUserById,
         selectedCity,
         setSelectedCity,
         ownerSelectedPropertyId,
@@ -2765,13 +2880,15 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         complaints,
         notices,
         parcels,
-        checkouts,
         staff,
         events,
         localBusinesses,
         supportTickets,
         auditLogs,
         notifications,
+        notificationsLoading,
+        notificationsError,
+        refreshNotifications,
         savedPropertyIds,
         recentlyViewedIds,
         savedEventIds,
@@ -2892,8 +3009,6 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         markNoticeRead,
         addParcel,
         updateParcelStatus,
-        requestCheckout,
-        completeCheckout,
         addStaffMember,
         createEvent,
         toggleEventStatus,
@@ -2902,6 +3017,7 @@ export const PGFinderProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         createSupportTicket,
         updateTicketStatus,
         markNotificationRead,
+        markAllNotificationsRead,
       }}
     >
       {children}

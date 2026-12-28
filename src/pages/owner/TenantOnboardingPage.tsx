@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import QRCode from 'qrcode';
+import { OwnerQrOnboarding } from '../../features/properties/OwnerQrOnboarding';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ChevronLeft,
-  Download,
-  Link,
   Plus,
-  Printer,
   Search,
-  Share2,
   UserRoundPlus,
   Users,
 } from 'lucide-react';
@@ -37,8 +33,6 @@ export const TenantOnboardingPage: React.FC = () => {
   const [tab, setTab] = useState<'qr' | 'requests'>(
     searchParams.get('tab') === 'requests' ? 'requests' : 'qr'
   );
-  const [expandedQr, setExpandedQr] = useState<string | null>(null);
-  const [qrData, setQrData] = useState<Record<string, string>>({});
   const [requestSearch, setRequestSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
@@ -106,24 +100,6 @@ export const TenantOnboardingPage: React.FC = () => {
     ['Approved', 'Accepted', 'Active Stay', 'Awaiting Documents', 'Awaiting Agreement', 'Awaiting Bed Assignment'].includes(request.status)
   ).length;
   const rejectedCount = ownerRequests.filter((request) => request.status === 'Rejected').length;
-
-  const joiningUrl = (propertyId: string) => {
-    const base = window.location.pathname + window.location.search;
-    return `${window.location.origin}${base}#/join/${propertyId}`;
-  };
-
-  const openQr = async (propertyId: string) => {
-    if (expandedQr === propertyId) {
-      setExpandedQr(null);
-      return;
-    }
-    setExpandedQr(propertyId);
-    if (!qrData[propertyId]) {
-      const url = joiningUrl(propertyId);
-      const image = await QRCode.toDataURL(url, { width: 360, margin: 2, color: { dark: '#111827', light: '#FFFFFF' } });
-      setQrData((current) => ({ ...current, [propertyId]: image }));
-    }
-  };
 
   const filteredRequests = ownerRequests.filter((request) => {
     if (statusFilter !== 'ALL' && statusFilter === 'Pending' && !['New', 'Under Review', 'Awaiting Bed Assignment'].includes(request.status)) return false;
@@ -283,45 +259,7 @@ export const TenantOnboardingPage: React.FC = () => {
       </div>
 
       {tab === 'qr' ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {ownerProps.map((property) => (
-            <div key={property.id} className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white dark:border-[#374151] dark:bg-[#111827]">
-              <div className="flex items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <div className="font-semibold">{property.name}</div>
-                  <div className="mt-1 text-xs text-[#64748B] dark:text-[#9CA3AF]">{property.id} · {property.locality}, {property.city}</div>
-                  <StatusText status={property.qrEnabled ? 'QR Enabled' : 'QR Disabled'} />
-                </div>
-                <button type="button" onClick={() => openQr(property.id)} className="h-9 shrink-0 rounded-lg border border-[#047857] px-3 text-xs font-semibold text-[#047857] dark:border-[#34D399] dark:text-[#34D399]">
-                  {expandedQr === property.id ? 'Hide QR' : 'View QR'}
-                </button>
-              </div>
-              {expandedQr === property.id && (
-                <div className="border-t border-[#E2E8F0] p-4 text-center dark:border-[#374151]">
-                  {qrData[property.id] ? (
-                    <img src={qrData[property.id]} alt={`QR code for ${property.name}`} className="mx-auto h-52 w-52 rounded-xl bg-white p-2" />
-                  ) : (
-                    <div className="mx-auto h-52 w-52 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-700" />
-                  )}
-                  <div className="mt-3 text-sm font-semibold">Scan this QR code to submit a joining request for {property.name}</div>
-                  <div className="mt-1 text-xs text-[#64748B] dark:text-[#9CA3AF]">{property.id}</div>
-                  <div className="mt-3 flex flex-wrap justify-center gap-2">
-                    <button type="button" onClick={() => {
-                      if (!qrData[property.id]) return;
-                      const link = document.createElement('a');
-                      link.href = qrData[property.id];
-                      link.download = `${property.name.replace(/\s+/g, '-')}-joining-qr.png`;
-                      link.click();
-                    }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold dark:border-[#374151]"><Download className="h-3.5 w-3.5" /> Download</button>
-                    <button type="button" onClick={() => navigator.clipboard?.writeText(joiningUrl(property.id))} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold dark:border-[#374151]"><Link className="h-3.5 w-3.5" /> Copy Link</button>
-                    <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold dark:border-[#374151]"><Printer className="h-3.5 w-3.5" /> Print</button>
-                    {navigator.share && <button type="button" onClick={() => navigator.share({ title: property.name, text: 'Submit a PG joining request', url: joiningUrl(property.id) })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold dark:border-[#374151]"><Share2 className="h-3.5 w-3.5" /> Share</button>}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <OwnerQrOnboarding />
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">

@@ -1,223 +1,418 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import type { DatabaseRole } from './roles';
-import { logAuthFailure } from './diagnostics';
+import { offerLoginLocation, markOAuthLocationIntent, acceptOAuthLocationReturn, clearLoginCandidate } from '../features/governance/loginLocationLifecycle';
+import { discardLoginLocations } from '../features/governance/loginLocationQueue';
+import { clearSessionQueryCache } from '../lib/queryClient';
+import type { UserRole } from '../types/pgfinder';
+import { clearWebsiteOAuthIntent, saveWebsiteOAuthIntent, websiteOAuthCallback, type WebsiteOAuthIntent } from './websiteOAuth';
 
-export type AuthRole = DatabaseRole;
-export type AccountGender = 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
+export type AuthRole = UserRole;
+export type RegistrationStatus = 'INCOMPLETE' | 'COMPLETED';
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+export interface AuthOperationError {
+  message: string | null;
+  status?: number;
+  code?: string;
+}
 
-export interface AuthAccountContext {
-  user_id: string;
-  email: string;
-  email_confirmed: boolean;
-  full_name: string | null;
-  mobile_number: string | null;
-  gender: AccountGender | null;
-  preferred_language: 'en' | 'te' | 'hi';
+export interface AuthProfile {
+  id: string;
+  full_name: string;
+  mobile_number: string;
+  mobile_verified_at: string | null;
+  gender: string | null;
   city: string | null;
-  password_set: boolean;
-  registration_status: 'INCOMPLETE' | 'COMPLETED';
-  account_status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+  preferred_language: 'en' | 'te' | 'hi';
+  avatar_url: string | null;
+  registration_status: RegistrationStatus;
+  account_status: AccountStatus;
   created_at: string;
-  role: AuthRole | null;
-  owner_approval_status: string | null;
-  admin_permissions: string[];
-  is_super_admin: boolean;
-  aal: string | null;
+  updated_at: string;
 }
 
 interface AuthContextValue {
   session: Session | null;
-  account: AuthAccountContext | null;
+  user: User | null;
+  profile: AuthProfile | null;
+  role: AuthRole | null;
+  googleProviderAuthenticated: boolean;
+  googleIdentityVerified: boolean;
+  assuranceLevel: string | null;
   loading: boolean;
-  error: string | null;
-  refreshAccount: () => Promise<AuthAccountContext | null>;
-  clearError: () => void;
+  profileLoading: boolean;
+  profileLoadError: string | null;
+  login: (email: string, password: string) => Promise<AuthOperationError>;
+  signInWithGoogle: (intent?: WebsiteOAuthIntent) => Promise<AuthOperationError>;
+  signInWithOtp: (email: string) => Promise<AuthOperationError>;
+  verifyOtp: (email: string, token: string, type?: 'email' | 'recovery') => Promise<AuthOperationError & { session: Session | null }>;
+  sendPasswordReset: (email: string) => Promise<AuthOperationError>;
+  updatePassword: (password: string) => Promise<AuthOperationError>;
+  updateEmail: (email: string) => Promise<AuthOperationError>;
+  updateProfile: (patch: {
+    full_name?: string;
+    mobile_number?: string;
+    gender?: string | null;
+    city?: string | null;
+    preferred_language?: 'en' | 'te' | 'hi';
+  }) => Promise<AuthOperationError>;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+type NotificationLogoutPreparation = {
+  userId: string;
+  prepare?: () => Promise<void>;
+};
 
-export function parseAuthAccountContext(value: unknown): AuthAccountContext | null {
-  if (!isRecord(value)) return null;
-
-  const role = value.role;
-  const language = value.preferred_language;
-  const registrationStatus = value.registration_status;
-  const accountStatus = value.account_status;
-  const permissions = value.admin_permissions;
-  const gender = value.gender;
-
-  if (
-    typeof value.user_id !== 'string' ||
-    typeof value.email !== 'string' ||
-    typeof value.email_confirmed !== 'boolean' ||
-    (role !== null && role !== 'OWNER' && role !== 'TENANT' && role !== 'SUPER_ADMIN') ||
-    (language !== 'en' && language !== 'te' && language !== 'hi') ||
-    (gender !== null && gender !== 'MALE' && gender !== 'FEMALE' &&
-      gender !== 'OTHER' && gender !== 'PREFER_NOT_TO_SAY') ||
-    (registrationStatus !== 'INCOMPLETE' && registrationStatus !== 'COMPLETED') ||
-    (accountStatus !== 'ACTIVE' && accountStatus !== 'SUSPENDED' && accountStatus !== 'DEACTIVATED') ||
-    !Array.isArray(permissions) ||
-    !permissions.every((permission) => typeof permission === 'string') ||
-    typeof value.password_set !== 'boolean' ||
-    typeof value.is_super_admin !== 'boolean' ||
-    typeof value.created_at !== 'string'
-  ) {
-    return null;
+const authOperationError = (error: unknown): AuthOperationError => {
+  if (!error || typeof error !== 'object') {
+    return { message: null };
   }
-
+  const authError = error as { message?: string; status?: number; code?: string };
   return {
-    user_id: value.user_id,
-    email: value.email,
-    email_confirmed: value.email_confirmed,
-    full_name: typeof value.full_name === 'string' ? value.full_name : null,
-    mobile_number: typeof value.mobile_number === 'string' ? value.mobile_number : null,
-    gender,
-    preferred_language: language,
-    city: typeof value.city === 'string' ? value.city : null,
-    password_set: value.password_set,
-    registration_status: registrationStatus,
-    account_status: accountStatus,
-    created_at: value.created_at,
-    role,
-    owner_approval_status:
-      typeof value.owner_approval_status === 'string' ? value.owner_approval_status : null,
-    admin_permissions: permissions,
-    is_super_admin: value.is_super_admin,
-    aal: typeof value.aal === 'string' ? value.aal : null,
+    message: authError.message ?? null,
+    status: authError.status,
+    code: authError.code,
   };
-}
+};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [account, setAccount] = useState<AuthAccountContext | null>(null);
-  const [accountLoading, setAccountLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const accountRequestId = useRef(0);
-  // Track the last user-id we loaded an account for so we never wipe a
-  // freshly-verified registration session when the same user re-authenticates.
-  const loadedForUserId = useRef<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<AuthProfile | null>(null);
+  const [role, setRole] = useState<AuthRole | null>(null);
+  const [assuranceLevel, setAssuranceLevel] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
+  const stateRequestId = useRef(0);
+  const activeUserId = useRef<string | null>(null);
+  const googleProviderAuthenticated = Boolean(
+    user?.identities?.some((identity) => identity.provider === 'google')
+    || user?.app_metadata?.provider === 'google'
+    || (Array.isArray(user?.app_metadata?.providers) && user.app_metadata.providers.includes('google')),
+  );
+  const googleIdentityVerified = Boolean(
+    user?.email_confirmed_at
+    && (googleProviderAuthenticated || user.identities?.some((identity) => {
+      if (identity.provider !== 'google') return false;
+      const identityData = identity.identity_data as Record<string, unknown> | null;
+      return identityData?.email_verified === true || identityData?.email_verified === 'true';
+    })),
+  );
+
+  const fetchAssuranceLevel = useCallback(async () => {
+    const requestedUserId = activeUserId.current;
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (activeUserId.current === requestedUserId) {
+      setAssuranceLevel(error ? null : data.currentLevel);
+    }
+  }, []);
+
+  const fetchAuthoritativeState = useCallback(async (authUser: User | null) => {
+    const requestId = ++stateRequestId.current;
+    if (!authUser) {
+      setProfile(null);
+      setRole(null);
+      setAssuranceLevel(null);
+      setProfileLoadError(null);
+      setProfileLoading(false);
+      return;
+    }
+    setProfileLoading(true);
+    setProfileLoadError(null);
+    try {
+      const [profileResult, roleResult, assuranceResult] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
+        supabase.from('user_roles').select('role').eq('user_id', authUser.id).maybeSingle(),
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      ]);
+      if (requestId !== stateRequestId.current) return;
+      setProfile(profileResult.error ? null : (profileResult.data as AuthProfile | null));
+      const dbRole = roleResult.error ? null : roleResult.data?.role;
+      setRole(dbRole === 'OWNER' ? 'PG_OWNER' : dbRole === 'TENANT' ? 'TENANT' : dbRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : null);
+      setAssuranceLevel(assuranceResult.error ? null : assuranceResult.data.currentLevel);
+      if (profileResult.error) setProfileLoadError(profileResult.error.message);
+      else if (roleResult.error) setProfileLoadError(roleResult.error.message);
+    } catch {
+      if (requestId === stateRequestId.current) {
+        setProfile(null);
+        setRole(null);
+        setProfileLoadError('Unable to load your account details. Please retry.');
+      }
+    } finally {
+      if (requestId === stateRequestId.current) setProfileLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    let authEventReceived = false;
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      authEventReceived = true;
-      accountRequestId.current += 1;
-
-      const nextUserId = nextSession?.user.id ?? null;
-      const prevUserId = loadedForUserId.current;
-
-      // When the same user gets a new session (e.g. after OTP verification or
-      // token refresh) we keep the existing account object so that
-      // RegistrationForm is never unmounted mid-flow.
-      const sameUser = nextUserId !== null && nextUserId === prevUserId;
-
-      if (event === 'SIGNED_IN' && sameUser) {
-        // Only update the session token; leave account and loading untouched.
+    let mounted = true;
+    let authEventVersion = 0;
+    void (async () => {
+      try {
+        if (websiteOAuthCallback) {
+          // initialize() reuses the SDK's existing promise; do not exchange the code twice.
+          const { error: callbackError } = await supabase.auth.initialize();
+          if (callbackError) {
+            if (mounted) setProfileLoadError('Google sign-in could not be completed. Please try again.');
+            return;
+          }
+        }
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!mounted || authEventVersion !== 0) return;
+        const nextSession = data.session;
+        acceptOAuthLocationReturn(nextSession);
+        const nextUser = nextSession?.user ?? null;
+        activeUserId.current = nextUser?.id ?? null;
         setSession(nextSession);
-        return;
+        setUser(nextUser);
+        await fetchAuthoritativeState(nextUser);
+      } catch {
+        if (mounted) setProfileLoadError('Unable to restore your account. Please retry.');
+      } finally {
+        if (mounted) setLoading(false);
       }
+    })();
 
-      // For every other event (new user sign-in, sign-out, password recovery
-      // session, etc.) reset account state so the new session is loaded fresh.
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'INITIAL_SESSION') return;
+      authEventVersion += 1;
+      if (event === 'SIGNED_IN') acceptOAuthLocationReturn(nextSession);
       setSession(nextSession);
-      setAccount(null);
-      loadedForUserId.current = null;
-      setAccountLoading(Boolean(nextSession));
-      setError(null);
-    });
-
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      if (sessionError && !authEventReceived) {
-        logAuthFailure('SESSION_VALIDATION', sessionError);
-        setError('Could not restore your sign-in session. Please try again.');
+      const nextUser = nextSession?.user ?? null;
+      setUser(nextUser);
+      const nextUserId = nextUser?.id ?? null;
+      const identityChanged = nextUserId !== activeUserId.current;
+      if (identityChanged) {
+        const previous = activeUserId.current;
+        if (previous) { clearLoginCandidate(); void discardLoginLocations(previous).catch(() => undefined); }
+        stateRequestId.current += 1;
+        void clearSessionQueryCache();
+        activeUserId.current = nextUserId;
+        setProfile(null);
+        setRole(null);
+        setAssuranceLevel(null);
+        setProfileLoadError(null);
+        setProfileLoading(Boolean(nextUser));
       }
-      if (!authEventReceived) setSession(data.session);
-      setSessionReady(true);
+      if (event === 'SIGNED_OUT') {
+        void fetchAuthoritativeState(null);
+        setLoading(false);
+      } else if (identityChanged) {
+        setTimeout(() => {
+          if (mounted && activeUserId.current === nextUserId) void fetchAuthoritativeState(nextUser);
+        }, 0);
+      } else if (nextUser) {
+        setTimeout(() => { void fetchAssuranceLevel(); }, 0);
+      }
     });
 
     return () => {
-      active = false;
-      subscription.unsubscribe();
+      mounted = false;
+      stateRequestId.current += 1;
+      listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [fetchAssuranceLevel, fetchAuthoritativeState]);
 
-  const refreshAccount = useCallback(async (): Promise<AuthAccountContext | null> => {
-    const requestId = ++accountRequestId.current;
-    if (!session) {
-      setAccount(null);
-      loadedForUserId.current = null;
-      setAccountLoading(false);
-      return null;
+  const login = async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizeEmail(email),
+      password,
+    });
+    if (!error) offerLoginLocation(data.session);
+    return authOperationError(error);
+  };
+
+  const signInWithGoogle = async (intent: WebsiteOAuthIntent = { mode: 'login', role: 'TENANT', referralCode: '', hasReferralCode: false }) => {
+    try {
+      saveWebsiteOAuthIntent(intent);
+      markOAuthLocationIntent();
+      const redirectTo = Capacitor.isNativePlatform()
+        ? `${window.location.origin}${window.location.pathname}#/auth`
+        : `${window.location.origin}/#/auth`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, queryParams: { prompt: 'select_account' } },
+      });
+      if (error) clearWebsiteOAuthIntent();
+      return authOperationError(error);
+    } catch (error) {
+      clearWebsiteOAuthIntent();
+      return { message: error instanceof Error ? error.message : 'Unable to start Google sign-in. Please retry.' };
+    }
+  };
+
+  const signInWithOtp = async (email: string) => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: normalizeEmail(email),
+      options: { shouldCreateUser: true },
+    });
+    return authOperationError(error);
+  };
+
+  const verifyOtp = async (email: string, token: string, type: 'email' | 'recovery' = 'email') => {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: normalizeEmail(email),
+      token: token.trim(),
+      type,
+    });
+    if (!error && type === 'email') offerLoginLocation(data.session);
+    return { ...authOperationError(error), session: data.session };
+  };
+
+  const sendPasswordReset = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(email));
+    return authOperationError(error);
+  };
+
+  const updatePassword = async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    return authOperationError(error);
+  };
+
+  const updateEmail = async (email: string) => {
+    const { error } = await supabase.auth.updateUser({ email: normalizeEmail(email) });
+    return authOperationError(error);
+  };
+
+  const updateProfile = async (patch: {
+    full_name?: string;
+    mobile_number?: string;
+    gender?: string | null;
+    city?: string | null;
+    preferred_language?: 'en' | 'te' | 'hi';
+  }) => {
+    const { error } = await supabase.rpc('update_profile', Object.fromEntries(
+      Object.entries(patch).map(([key, value]) => [`p_${key}`, value]),
+    ));
+    if (!error) await fetchAuthoritativeState(user);
+    return authOperationError(error);
+  };
+
+  const refreshProfile = async () => {
+    await fetchAuthoritativeState(user);
+  };
+
+  const signOut = async () => {
+    const expectedUserId = user?.id ?? activeUserId.current;
+    if (Capacitor.isNativePlatform() && expectedUserId) {
+      const preparation: NotificationLogoutPreparation = { userId: expectedUserId };
+      window.dispatchEvent(new CustomEvent('pgbuddy:notification-logout-start', {
+        detail: preparation,
+      }));
+      try {
+        await preparation.prepare?.();
+      } catch {
+        console.warn('Local notification cleanup could not be completed.');
+      }
+
+      if (navigator.onLine) {
+        try {
+          const installationId = localStorage.getItem('pgbuddy.push.installationId');
+          const installationSecret = localStorage.getItem('pgbuddy.push.installationSecret');
+          const { data: beforeRevoke, error: sessionError } = await supabase.auth.getSession();
+          if (!sessionError && beforeRevoke.session?.user.id === expectedUserId
+              && installationId && installationSecret) {
+            const controller = new AbortController();
+            let timeoutId: number | undefined;
+            const timeout = new Promise<null>((resolve) => {
+              timeoutId = window.setTimeout(() => {
+                controller.abort();
+                resolve(null);
+              }, 5000);
+            });
+            const result = await Promise.race([
+              supabase.rpc('notification_revoke_device_v2', {
+                p_installation_id: installationId,
+                p_installation_secret: installationSecret,
+                p_expected_user_id: expectedUserId,
+                p_reason: 'USER_LOGOUT',
+              }).abortSignal(controller.signal),
+              timeout,
+            ]).finally(() => {
+              if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+            });
+            if (result === null) console.warn('Device revocation timed out; remote revocation is unconfirmed.');
+            else if (result.error) console.warn('Device notification revocation was not confirmed.');
+          }
+        } catch {
+          console.warn('Device notification revocation could not be completed.');
+        }
+      } else {
+        // Offline logout is local-only; the server record may remain active until a later authenticated update.
+        console.warn('Offline logout cannot confirm remote device revocation.');
+      }
+    }
+    if (expectedUserId) {
+      try {
+        const { data: currentSession, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) {
+          console.error('Logout stopped because the active session could not be verified.');
+          return;
+        }
+        if (currentSession.session?.user.id !== expectedUserId
+            || activeUserId.current !== expectedUserId) return;
+      } catch {
+        console.error('Logout stopped because the active session could not be verified.');
+        return;
+      }
     }
 
-    setAccountLoading(true);
-    setError(null);
-    const { data, error: accountError } = await supabase.rpc('get_my_account_context');
-    if (accountError) {
-      logAuthFailure('PROFILE_FETCH', accountError);
-      if (requestId !== accountRequestId.current) return null;
-      setAccount(null);
-      loadedForUserId.current = null;
-      setError('Could not load your account security details. Please try again.');
-      setAccountLoading(false);
-      return null;
+    let localSignOutError: unknown = null;
+    try {
+      let timeoutId: number | undefined;
+      const result = await Promise.race([
+        supabase.auth.signOut({ scope: 'local' }).then(({ error }) => ({ kind: 'result' as const, error })),
+        new Promise<{ kind: 'timeout' }>((resolve) => {
+          timeoutId = window.setTimeout(() => resolve({ kind: 'timeout' }), 5000);
+        }),
+      ]).finally(() => {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      });
+      localSignOutError = result.kind === 'timeout'
+        ? new Error('Local sign-out remote request timed out.')
+        : result.error;
+    } catch (error) {
+      localSignOutError = error;
     }
-
-    const parsedAccount = parseAuthAccountContext(data);
-    if (requestId !== accountRequestId.current) return null;
-    if (!parsedAccount) {
-      logAuthFailure('PROFILE_FETCH', new Error('Invalid account context response'));
-      setAccount(null);
-      loadedForUserId.current = null;
-      setError('Your account details are incomplete. Please contact support if this continues.');
-    } else {
-      setAccount(parsedAccount);
-      loadedForUserId.current = parsedAccount.user_id;
-    }
-    setAccountLoading(false);
-    return parsedAccount;
-  }, [session]);
-
-  useEffect(() => {
-    if (!sessionReady) return;
-    if (!session) {
-      setAccount(null);
-      loadedForUserId.current = null;
-      setAccountLoading(false);
+    let sessionAfterLogout: Awaited<ReturnType<typeof supabase.auth.getSession>>;
+    try {
+      sessionAfterLogout = await supabase.auth.getSession();
+    } catch {
+      console.error('Logout could not verify that the persisted local session was removed.');
       return;
     }
-    // Skip the fetch when we already have a valid account for this session user.
-    if (loadedForUserId.current === session.user.id) {
-      setAccountLoading(false);
+    if (sessionAfterLogout.error || sessionAfterLogout.data.session) {
+      console.error('Logout did not clear the local session; authentication state was retained.');
       return;
     }
-    void refreshAccount();
-  }, [refreshAccount, session, sessionReady]);
+    if (localSignOutError) {
+      console.warn('Local logout completed, but remote refresh-token revocation was not confirmed.');
+    }
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
-      session,
-      account,
-      loading: !sessionReady || accountLoading,
-      error,
-      refreshAccount,
-      clearError: () => setError(null),
-    }),
-    [account, accountLoading, error, refreshAccount, session, sessionReady]
+    await clearSessionQueryCache();
+    setSession(null);
+    setUser(null);
+    setProfile(null);
+    setRole(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{
+      session, user, profile, role, googleProviderAuthenticated, googleIdentityVerified, assuranceLevel, loading, profileLoading, profileLoadError,
+      login, signInWithGoogle, signInWithOtp, verifyOtp, sendPasswordReset, updatePassword,
+      updateEmail, updateProfile, refreshProfile, signOut, logout: signOut,
+    }}>
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export function useAuth(): AuthContextValue {

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {indiaClock,resolveMeal,servingNow} from '../src/features/tenant-dashboard/foodModel';
+const meal={day_of_week:1,meal_type:'BREAKFAST',is_available:true,dishes:['Actual dish'],start_time:'08:00',end_time:'09:00'};
+assert.equal(indiaClock(new Date('2026-12-20T20:00:00Z')).weekday,1);
+assert.equal(resolveMeal([meal],'SAME_DAILY',7,'BREAKFAST'),meal);
+assert.equal(resolveMeal([meal],'WEEKDAY_WEEKEND',7,'BREAKFAST'),undefined);
+assert(servingNow(meal,1,new Date('2026-12-21T03:00:00Z')));assert(!servingNow(meal,2,new Date('2026-12-21T03:00:00Z')));assert(!servingNow(meal,1,new Date('2026-12-21T03:30:00Z')));
+const home=readFileSync('src/pages/tenant/TenantHomePage.tsx','utf8');assert(!home.includes("const disabled=s?.requiresStay&&!stay"));assert(home.includes('{ids.map(tile)}'));assert(!home.includes("new Set([...ids,'startup-events'])"));
+const routes=readFileSync('src/App.tsx','utf8');for(const p of ['food-menu','rent','complaints','notices','parcels','documents','pg-rules'])assert(routes.includes(`path="${p}"`));assert(routes.includes('heading="Connects"'));
+const rent=readFileSync('src/features/tenant-dashboard/TenantRentPage.tsx','utf8');assert(!/rent_record_payment|Pay Now|type="file"/.test(rent));
+console.log('Tenant dashboard: IST menu mapping/timing, preserved quick-link grid, dedicated routes and read-only rent UI passed.');

@@ -4,7 +4,6 @@ import {
   AppNotification,
   AuditLogEntry,
   Bed,
-  CheckoutRequest,
   ComplaintItem,
   DepositTransaction,
   FeaturedCampaign,
@@ -47,7 +46,7 @@ export const IMG_SINGLE = new URL('../assets/images/pg_room_single_1795623102985
 export const IMG_LOUNGE = new URL('../assets/images/pg_lounge_dining_1795623103070.jpg', import.meta.url).href;
 export const IMG_EVENT = new URL('../assets/images/startup_event_banner_1795623103325.jpg', import.meta.url).href;
 
-export const INDIAN_CITIES = ['Bengaluru', 'Pune', 'Hyderabad', 'Gurugram', 'Chennai', 'Mumbai'];
+export { INDIAN_CITIES } from './cities';
 
 export const TENANT_EXPENSE_CATEGORIES = [
   'PG Rent',
@@ -1437,24 +1436,6 @@ export const INITIAL_PARCELS: ParcelItem[] = [
     receivedAt: '2026-11-19 02:10 PM',
     instructions: 'Handed over at reception',
     status: 'Collected',
-  },
-];
-
-export const INITIAL_CHECKOUTS: CheckoutRequest[] = [
-  {
-    id: 'chk-1',
-    stayId: 'stay-3',
-    tenantId: 'usr-tenant-3',
-    tenantName: 'Rohan Kulkarni',
-    propertyId: 'prop-4',
-    roomNumber: '204',
-    bedCode: '204-A',
-    requestedDate: '2026-12-20',
-    pendingRent: 10800,
-    depositHeld: 20000,
-    proposedDeductions: 1500,
-    deductionReason: 'Deep cleaning & mattress sanitization fee',
-    status: 'Pending Review',
   },
 ];
 

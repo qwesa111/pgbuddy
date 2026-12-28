@@ -1,0 +1,4 @@
+import React from 'react';
+export function MenuDishEditor({dishes,onChange}:{dishes:string[];onChange:(next:string[])=>void}){
+  return <fieldset className="space-y-2 sm:col-span-2"><legend className="text-xs font-semibold">Dishes (maximum 12)</legend>{dishes.map((dish,index)=><div key={index} className="flex min-w-0 gap-2"><input aria-label={`Dish ${index+1}`} maxLength={100} value={dish} onChange={e=>onChange(dishes.map((v,i)=>i===index?e.target.value:v))} className="min-h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-2"/><button type="button" aria-label={`Remove dish ${index+1}`} onClick={()=>onChange(dishes.filter((_,i)=>i!==index))} className="min-h-11 rounded-lg border px-3">Remove</button></div>)}<button type="button" disabled={dishes.length>=12} onClick={()=>onChange([...dishes,''])} className="min-h-11 rounded-lg border px-3 disabled:opacity-50">Add Dish</button></fieldset>;
+}

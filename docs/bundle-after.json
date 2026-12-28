@@ -1,0 +1,76 @@
+{
+  "method": "Vite manifest static import closure; gzip per resource, Node default compression. Excludes CSS, images and network headers. Not a browser timing.",
+  "entry": {
+    "files": [
+      "assets/index-BHoE8qKq.js"
+    ],
+    "rawBytes": 531374,
+    "gzipBytes": 152328
+  },
+  "auth": {
+    "files": [
+      "assets/index-BHoE8qKq.js",
+      "assets/AuthPage-5f1Bcv1r.js",
+      "assets/arrow-left-CJobw5VZ.js",
+      "assets/createLucideIcon-CEuEAzDc.js",
+      "assets/building-2-DHcH654W.js",
+      "assets/Primitives-BNFVX7sJ.js",
+      "assets/clock-MNk5C9H8.js",
+      "assets/x-DUI5XqxQ.js",
+      "assets/pencil-Cr91GvV7.js",
+      "assets/eye-off-C6TkOPu_.js",
+      "assets/loader-circle-Cm3Oxc7x.js",
+      "assets/lock-keyhole-BVAhOEc5.js",
+      "assets/shield-check-JhBFXDZx.js",
+      "assets/user-round-DjFKiO4F.js",
+      "assets/cities-CtU-4c0u.js"
+    ],
+    "rawBytes": 587370,
+    "gzipBytes": 169072
+  },
+  "ownerProperties": {
+    "files": [
+      "assets/index-BHoE8qKq.js",
+      "assets/DashboardShell-DxEVWlUm.js",
+      "assets/activity-BslkEyyL.js",
+      "assets/createLucideIcon-CEuEAzDc.js",
+      "assets/bell-B1e_cJ6X.js",
+      "assets/building-2-DHcH654W.js",
+      "assets/calendar-days-DVB7WUXo.js",
+      "assets/clipboard-check-BtbVwPa1.js",
+      "assets/chevron-left-DlAiDx0V.js",
+      "assets/credit-card-BSYXmzXg.js",
+      "assets/file-check-2-03SES-xW.js",
+      "assets/circle-question-mark-L0ahpiZt.js",
+      "assets/house-3AARjWM4.js",
+      "assets/wallet-9WX0Ud62.js",
+      "assets/log-out-CKiQkmxK.js",
+      "assets/map-pin-BI8BE1oi.js",
+      "assets/megaphone-ndrlXpF4.js",
+      "assets/qr-code-LQPwEoLM.js",
+      "assets/search-Tw8FbAGE.js",
+      "assets/shield-check-JhBFXDZx.js",
+      "assets/sparkles-CZQeklev.js",
+      "assets/user-round-DjFKiO4F.js",
+      "assets/users-YwtcTaZ3.js",
+      "assets/receipt-indian-rupee-DANyFMBT.js",
+      "assets/store-BPuQB0jv.js",
+      "assets/PGFinderContext-CZHrjR20.js",
+      "assets/Primitives-BNFVX7sJ.js",
+      "assets/clock-MNk5C9H8.js",
+      "assets/x-DUI5XqxQ.js",
+      "assets/pencil-Cr91GvV7.js",
+      "assets/AnimationAndSkeleton-CD6QDaRs.js",
+      "assets/OwnerPropertiesPage-B4hVut_A.js",
+      "assets/arrow-left-CJobw5VZ.js",
+      "assets/check-aqVXzTRa.js",
+      "assets/chevron-right-HijildoB.js",
+      "assets/loader-circle-Cm3Oxc7x.js",
+      "assets/refresh-cw-Cxf40qpN.js",
+      "assets/LazyPropertyMap-CohuNtu7.js",
+      "assets/propertyApi-CoQagKMy.js"
+    ],
+    "rawBytes": 777150,
+    "gzipBytes": 223357
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "method": "Vite manifest static import closure; gzip per resource, Node default compression. Excludes CSS, images and network headers. Not a browser timing.",
+  "entry": {
+    "files": [
+      "assets/index-rk6Dsj5Z.js"
+    ],
+    "rawBytes": 531288,
+    "gzipBytes": 152197
+  },
+  "auth": {
+    "files": [
+      "assets/index-rk6Dsj5Z.js",
+      "assets/AuthPage-CU_1ai-Z.js",
+      "assets/arrow-left-7H9naQMh.js",
+      "assets/createLucideIcon-CwO3WLTc.js",
+      "assets/building-2-DtO1iQ4u.js",
+      "assets/Primitives-NE-jo4hE.js",
+      "assets/clock-D-OqVH-5.js",
+      "assets/x-lzqcFEyv.js",
+      "assets/pencil-D67pTbwm.js",
+      "assets/eye-off-BhSarr7r.js",
+      "assets/loader-circle-BEVmGjOR.js",
+      "assets/lock-keyhole-BI29yzTu.js",
+      "assets/shield-check-Hx0Zrtjd.js",
+      "assets/user-round-C2V4lozM.js",
+      "assets/demoData-DuWovLdD.js"
+    ],
+    "rawBytes": 639417,
+    "gzipBytes": 183576
+  },
+  "ownerProperties": {
+    "files": [
+      "assets/index-rk6Dsj5Z.js",
+      "assets/DashboardShell--YyQmQ6v.js",
+      "assets/activity-DTOS-d9c.js",
+      "assets/createLucideIcon-CwO3WLTc.js",
+      "assets/bell-CcVWpW8e.js",
+      "assets/building-2-DtO1iQ4u.js",
+      "assets/calendar-days-CA949ro8.js",
+      "assets/clipboard-check-RRqFYCD1.js",
+      "assets/chevron-left-BeqkHVII.js",
+      "assets/credit-card-BvUih17h.js",
+      "assets/file-check-2-DELLr0IV.js",
+      "assets/circle-question-mark-C7wTZ9fx.js",
+      "assets/house-DLh-nm1J.js",
+      "assets/wallet-Bk3g1QAa.js",
+      "assets/log-out-D3n1czt2.js",
+      "assets/map-pin-B2rtohwn.js",
+      "assets/megaphone-BctOVeKk.js",
+      "assets/qr-code-DgTQqzdp.js",
+      "assets/search-C3msv_JS.js",
+      "assets/shield-check-Hx0Zrtjd.js",
+      "assets/sparkles-_n962tT6.js",
+      "assets/user-round-C2V4lozM.js",
+      "assets/users-j0CK4rDo.js",
+      "assets/receipt-indian-rupee-D4rCKOP1.js",
+      "assets/store-BXUoCm7l.js",
+      "assets/PGFinderContext-CNJ5G1Kg.js",
+      "assets/demoData-DuWovLdD.js",
+      "assets/Primitives-NE-jo4hE.js",
+      "assets/clock-D-OqVH-5.js",
+      "assets/x-lzqcFEyv.js",
+      "assets/pencil-D67pTbwm.js",
+      "assets/AnimationAndSkeleton-CB8pxVJz.js",
+      "assets/OwnerPropertiesPage-BZnKkRpd.js",
+      "assets/arrow-left-7H9naQMh.js",
+      "assets/check-BwfGzDcb.js",
+      "assets/chevron-right-BJgFaU4x.js",
+      "assets/loader-circle-BEVmGjOR.js",
+      "assets/refresh-cw-DmHmdvXA.js",
+      "assets/PropertyMap-CE9QPOK6.js",
+      "assets/propertyApi-B7RaW8ra.js"
+    ],
+    "rawBytes": 924016,
+    "gzipBytes": 266698
+  }
+}

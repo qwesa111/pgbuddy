@@ -1,0 +1,272 @@
+.tenant-home-page {
+  --home-green: #087f23;
+  --home-muted: #6b7280;
+  min-height: 100%;
+  background: #f4f6f8;
+  color: var(--tenant-text, #111827);
+}
+.tenant-app.tenant-app-home .tenant-content { max-width: none; padding: 0; }
+.tenant-home-header {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(14px, calc((100% - 760px) / 2 + 14px)) 40px;
+  color: #fff; background: #075b35; border-radius: 0 0 22px 22px;
+}
+.tenant-home-header-top, .tenant-home-profile-row { display: flex; align-items: center; width: 100%; }
+.tenant-home-header-top { justify-content: space-between; }
+.tenant-home-brand { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 21px; font-weight: 750; letter-spacing: -.4px; }
+.tenant-home-notifications, .tenant-home-profile-link { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 36px; min-height: 44px; color: #fff; border-radius: 12px; }
+.tenant-home-notifications span { position: absolute; top: 3px; right: 0; display: grid; min-width: 16px; height: 16px; place-items: center; padding: 0 3px; color: #fff; background: #ef1b13; border-radius: 99px; font-size: 9px; font-weight: 700; }
+.tenant-home-profile-row { gap: 11px; min-width: 0; }
+.tenant-home-profile-row > span { flex-shrink: 0; border: 2px solid #fff; }
+.tenant-home-profile-photo { display: block; width: 48px; height: 48px; overflow: hidden; background: #d1fae5; border-radius: 50%; }
+.tenant-home-profile-photo img { width: 100%; height: 100%; object-fit: cover; }
+.tenant-home-profile-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 3px; }
+.tenant-home-profile-copy > span { overflow: hidden; color: #f0fff5; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.tenant-home-profile-copy strong { font-size: 17px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.tenant-home-content { position: relative; display: flex; width: min(100%, 760px); flex-direction: column; gap: 12px; margin: -28px auto 0; padding: 0 14px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.tenant-home-section { min-width: 0; }
+.tenant-home-stay-section:empty { display: none; }
+.tenant-home-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tenant-home-section-heading h2, .tenant-home-food-heading h2 { margin: 0; font-size: 18px; font-weight: 750; line-height: 1.25; }
+.tenant-home-subtle-link, .tenant-home-edit-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; color: var(--home-green); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.tenant-home-edit-button { background: transparent; border: 0; padding: 0; }
+.tenant-home-property-card, .tenant-home-stay-summary, .tenant-home-no-stay, .tenant-home-finance-card, .tenant-home-food-card, .tenant-home-action {
+  border: 1px solid var(--tenant-border, #e5e7eb); border-radius: 14px; background: var(--tenant-card, #fff); box-shadow: 0 3px 7px rgb(15 23 42 / 8%);
+}
+.tenant-home-property-wrap { display: grid; gap: 12px; }
+.tenant-home-property-card { display: grid; grid-template-columns: 30% minmax(0, 1fr) 14px; align-items: center; gap: 9px; padding: 10px; min-height: 78px; }
+.tenant-home-property-image { width: 100%; height: 56px; overflow: hidden; border-radius: 9px; background: #e8f6ee; }
+.tenant-home-property-image img { width: 100%; height: 100%; object-fit: cover; }
+.tenant-home-image-placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: var(--home-green); }
+.tenant-home-property-details { min-width: 0; border-left: 1px solid var(--tenant-border, #d1d5db); padding-left: 9px; }
+.tenant-home-property-details h2 { font-size: 14px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+.tenant-home-location { display: flex; align-items: flex-start; gap: 3px; margin-top: 4px; color: var(--home-muted); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.tenant-home-location svg { flex-shrink: 0; }
+.tenant-home-property-chevron { color: var(--home-green); }
+.tenant-home-stay-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 4px; }
+.tenant-home-stay-summary > div { display: grid; grid-template-rows: 24px auto 1fr; justify-items: center; gap: 3px; padding: 0 5px; text-align: center; min-width: 0; }
+.tenant-home-stay-summary > div + div { border-left: 1px solid var(--tenant-border, #d1d5db); }
+.tenant-home-stay-summary svg { color: var(--home-green); width: 23px; height: 23px; }
+.tenant-home-stay-summary span { font-size: 11px; }
+.tenant-home-stay-summary strong { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.tenant-home-finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tenant-home-finance-card { position: relative; display: flex; min-width: 0; min-height: 158px; flex-direction: column; padding: 10px; }
+.tenant-home-expense-card { background: #eaf8f1; }
+.tenant-home-rent-card, .tenant-home-discovery-card { background: #fffaeb; }
+.tenant-home-finance-title { display: flex; align-items: center; gap: 6px; min-height: 34px; font-size: 12px; font-weight: 750; line-height: 1.25; }
+.tenant-home-finance-icon { display: grid; width: 24px; height: 24px; flex-shrink: 0; place-items: center; color: var(--home-green); }
+.tenant-home-finance-icon svg { width: 23px; height: 23px; }
+.tenant-home-finance-amount { display: block; margin-top: 5px; font-size: clamp(23px, 6vw, 26px); font-weight: 750; line-height: 1.2; letter-spacing: -.6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.tenant-home-finance-caption { display: block; margin-top: 6px; margin-bottom: 6px; color: var(--home-muted); font-size: 11px; line-height: 1.35; }
+.tenant-home-rent-card .tenant-home-finance-caption { width: fit-content; padding: 3px 7px; border-radius: 12px; color: #9a4a06; background: #fff0b8; }
+.tenant-home-current-rent { display: grid; gap: 3px; margin-top: 5px; font-size: 10px; color: var(--home-muted); }
+.tenant-home-current-rent .current-rent-display strong { font-size: 18px; }
+.tenant-home-outstanding { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-top: 8px; font-size: 10px; color: var(--home-muted); }
+.tenant-home-outstanding-amount { font-size: 14px; font-weight: 700; color: var(--home-text); font-variant-numeric: tabular-nums; }
+.tenant-home-card-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; margin-top: auto; color: #fff; background: var(--home-green); border-radius: 99px; font-size: 13px; font-weight: 700; }
+.tenant-home-expense-card .tenant-home-card-link { align-self: flex-end; width: 30px; color: var(--home-green); background: #ffffff9c; }
+.tenant-home-expense-card .tenant-home-card-link::after { position: absolute; inset: 0; content: ''; border-radius: 14px; }
+.tenant-home-expense-card .tenant-home-error button { position: relative; z-index: 1; }
+.tenant-home-finance-error { margin: 5px 0; }
+.tenant-home-finance-error > strong { font-size: 24px; }
+.tenant-home-finance-error .tenant-home-error { padding: 0; border: 0; background: transparent; flex-wrap: wrap; }
+.tenant-home-discovery-copy { margin: 8px 0 12px; font-size: 16px; line-height: 1.4; }
+.tenant-home-actions-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tenant-home-action { position: relative; display: flex; min-width: 0; min-height: 78px; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 9px 3px 6px; font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; }
+.tenant-home-action-icon { display: grid; width: 26px; height: 26px; flex-shrink: 0; place-items: center; color: var(--home-green); }
+.tenant-home-action-icon svg { width: 24px; height: 24px; stroke-width: 1.8; }
+.tenant-home-action-label { display: flex; align-items: center; justify-content: center; min-height: 28px; max-width: 100%; overflow-wrap: anywhere; }
+.tenant-home-action-count { position: absolute; top: 3px; right: 4px; display: grid; min-width: 16px; height: 16px; place-items: center; padding: 0 3px; color: #fff; background: #ed2117; border-radius: 99px; font-size: 9px; }
+.tenant-home-food-card { padding: 10px; }
+.tenant-home-food-heading { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; }
+.tenant-home-food-heading h2 { font-size: 17px; }
+.tenant-home-food-heading .tenant-home-subtle-link { margin-left: auto; font-size: 11px; gap: 3px; }
+.tenant-home-food-icon { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; color: #fff; background: var(--home-green); border-radius: 50%; }
+.tenant-home-meals { display: grid; }
+.tenant-home-meal { display: grid; grid-template-columns: 25px minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 7px; padding: 8px 0; }
+.tenant-home-meal + .tenant-home-meal { border-top: 1px solid var(--tenant-border, #d1d5db); }
+.tenant-home-meal > svg { color: #f4ac00; width: 22px; height: 22px; }
+.tenant-home-meal > div { min-width: 0; }
+.tenant-home-meal strong { font-size: 12px; font-weight: 700; }
+.tenant-home-meal span { display: block; color: var(--home-muted); font-size: 10px; line-height: 1.4; }
+.tenant-home-meal-items { padding-left: 10px; border-left: 1px solid var(--tenant-border, #d1d5db); }
+.tenant-home-meal p { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.tenant-home-muted { padding: 8px 0; color: var(--home-muted); font-size: 12px; line-height: 1.5; }
+.tenant-home-no-stay { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 8px; padding: 12px; }
+.tenant-home-no-stay-icon { color: var(--home-green); }
+.tenant-home-no-stay h2 { font-size: 14px; font-weight: 700; }
+.tenant-home-no-stay p { margin-top: 4px; color: var(--home-muted); font-size: 12px; }
+.tenant-app-home .tenant-bottom { margin: 0 5px; padding-top: 6px; border-radius: 20px 20px 0 0; box-shadow: 0 -2px 8px rgb(15 23 42 / 5%); }
+.tenant-app-home .tenant-bottom a { gap: 1px; min-height: 54px; }
+.tenant-app-home .tenant-bottom a > span { padding: 2px; background: transparent; }
+.tenant-app-home .tenant-bottom a.active { background: #e7f6ee; color: #087f23; border-radius: 28px; }
+.tenant-app-home .tenant-bottom svg { width: 23px; height: 23px; }
+.dark .tenant-home-page { --home-green: #75d99a; --home-muted: #b1bdcc; background: var(--tenant-page); }
+.dark .tenant-home-expense-card { background: #13352a; }
+.dark .tenant-home-rent-card, .dark .tenant-home-discovery-card { background: #302b1c; }
+.dark .tenant-home-card-link, .dark .tenant-home-food-icon { color: #fff; background: #087f23; }
+.dark .tenant-home-expense-card .tenant-home-card-link { color: #75d99a; background: #245040; }
+.dark .tenant-app-home .tenant-bottom a.active { background: #133f2d; color: #75d99a; }
+@media (min-width: 768px) {
+  .tenant-home-content { padding-left: 20px; padding-right: 20px; }
+  .tenant-home-header { padding-left: max(20px, calc((100% - 760px) / 2 + 20px)); padding-right: max(20px, calc((100% - 760px) / 2 + 20px)); }
+  .tenant-home-property-image { height: 90px; }
+  .tenant-home-property-details h2 { font-size: 18px; }
+  .tenant-home-finance-card { padding: 12px; }
+  .tenant-home-action { font-size: 12px; }
+}
+@media (min-width: 1024px) {
+  .tenant-app.tenant-app-home { grid-template-rows: minmax(0, 1fr); }
+  .tenant-app.tenant-app-home .tenant-desktop-sidebar, .tenant-app.tenant-app-home .tenant-main { grid-row: 1; }
+}
+@media (max-width: 350px) {
+  .tenant-home-content { padding-left: 12px; padding-right: 12px; }
+  .tenant-home-header { padding-left: 12px; padding-right: 12px; }
+  .tenant-home-finance-card { padding: 9px; }
+  .tenant-home-finance-title { gap: 4px; }
+  .tenant-home-action { font-size: 11px; }
+  .tenant-home-food-heading h2 { font-size: 15px; }
+  .tenant-home-food-heading { gap: 5px; }
+}
+@keyframes tenant-home-pulse { 50% { opacity: .48; } }
+@media (prefers-reduced-motion: reduce) {
+  .tenant-home-page *, .tenant-home-page *::before, .tenant-home-page *::after { animation: none !important; transition: none !important; }
+}
+.tenant-home-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  color: #991b1b;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.tenant-home-error button {
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 0 9px;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.tenant-home-loading {
+  display: flex;
+  min-height: 46px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.tenant-home-loading span {
+  display: block;
+  width: 100%;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 8px;
+  animation: tenant-home-pulse 1.3s ease-in-out infinite;
+}
+
+.tenant-home-loading span:nth-child(2) {
+  width: 72%;
+}
+
+.tenant-home-loading span:nth-child(3) {
+  width: 48%;
+}
+
+.tenant-home-preferences {
+  display: grid;
+  max-height: min(56vh, 480px);
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.tenant-home-preferences label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 4px 2px;
+  color: var(--tenant-text, #111827);
+  font-size: 14px;
+}
+
+.tenant-home-preferences input {
+  width: 18px;
+  height: 18px;
+  accent-color: #047857;
+}
+
+.tenant-home-preference-error {
+  margin-top: 8px;
+  color: #991b1b;
+  font-size: 12px;
+}
+
+
+.tenant-home-finance-grid.has-daily-rent .tenant-home-finance-title { min-height: 60px; }
+
+/* Home-only motion: stable layout, no scroll listeners or data dependencies. */
+.tenant-home-page { overflow-x: clip; transition: background-color 400ms ease, color 400ms ease; }
+.tenant-home-header { position: relative; isolation: isolate; background: transparent; }
+.tenant-home-header::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #075b35; animation: home-header-in 500ms cubic-bezier(.2,.7,.2,1) both; }
+.tenant-home-header-actions { display: flex; align-items: center; gap: 4px; }
+.tenant-home-brand, .tenant-home-theme, .tenant-home-notifications { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.tenant-home-theme { position: relative; border: 0; background: transparent; padding: 0; }
+.tenant-home-theme svg { position: absolute; opacity: 0; transform: rotate(-180deg) scale(.7); transition: transform 400ms ease-in-out, opacity 400ms ease-in-out; }
+.tenant-home-theme svg.is-active { opacity: 1; transform: rotate(0) scale(1); }
+.tenant-home-header-top { animation: home-detail-in 450ms 350ms both; }
+.tenant-home-profile-row > * { animation: home-detail-in 450ms 400ms both; }
+.tenant-home-profile-row > :nth-child(2) { animation-delay: 450ms; }
+.tenant-home-profile-row > :nth-child(3) { animation-delay: 500ms; }
+.home-text > span { white-space: pre-wrap; }
+.home-text > span:not(:empty) { display: inline-block; }
+.tenant-home-profile-copy .home-text > span { animation: home-detail-in 400ms calc(450ms + var(--word-delay)) both; }
+.tenant-home-profile-copy > span .home-text > span { animation-delay: calc(500ms + var(--word-delay)); }
+.home-reveal { opacity: 0; transform: translateY(8px); transition: opacity 350ms ease, transform 450ms ease; }
+.home-reveal.is-visible, .home-reveal:focus-within { opacity: 1; transform: none; }
+.home-reveal.is-entering { animation: home-section-in 450ms var(--home-delay) both; }
+.home-reveal :is(h2, .tenant-home-location, .tenant-home-stay-summary > div, .tenant-home-finance-card > *, .tenant-home-action > *, .tenant-home-food-heading > *, .tenant-home-meal > *, .tenant-home-no-stay-copy) {
+  opacity: 0; filter: blur(4px); transform: translateY(6px);
+  transition: opacity 350ms ease, filter 400ms ease, transform 400ms ease;
+}
+.home-reveal:is(.is-visible, :focus-within) :is(h2, .tenant-home-location, .tenant-home-stay-summary > div, .tenant-home-finance-card > *, .tenant-home-action > *, .tenant-home-food-heading > *, .tenant-home-meal > *, .tenant-home-no-stay-copy) { opacity: 1; filter: none; transform: none; }
+.home-reveal.is-entering :is(h2, .tenant-home-location, .tenant-home-stay-summary > div, .tenant-home-finance-card > *, .tenant-home-action > *) { animation: home-detail-in 400ms calc(var(--home-delay) + 60ms) both; }
+.home-reveal.is-entering .home-text > span { animation: home-detail-in 350ms calc(var(--home-delay) + var(--word-delay)) both; }
+.tenant-home-stay-summary > div:nth-child(2), .tenant-home-meal:nth-child(2) > * { transition-delay: 50ms; }
+.tenant-home-stay-summary > div:nth-child(3), .tenant-home-meal:nth-child(3) > * { transition-delay: 100ms; }
+.tenant-home-meal:nth-child(4) > * { transition-delay: 150ms; }
+.tenant-home-meal { transition: border-color 400ms ease; }
+.home-reveal:not(.is-visible) .tenant-home-meal { border-color: transparent; }
+.tenant-home-finance-card, .tenant-home-action { --slide-x: -12px; transition: transform 450ms ease, opacity 400ms ease, background-color 400ms ease, border-color 400ms ease; }
+.tenant-home-finance-card:nth-child(2), .tenant-home-action:nth-child(4n) { --slide-x: 12px; }
+.tenant-home-action:nth-child(4n + 2) { --slide-x: -6px; }
+.tenant-home-action:nth-child(4n + 3) { --slide-x: 6px; }
+.home-reveal:not(.is-visible) :is(.tenant-home-finance-card, .tenant-home-action) { transform: translateX(var(--slide-x)); }
+.home-reveal.is-entering :is(.tenant-home-finance-card, .tenant-home-action) { animation: home-tile-in 450ms calc(var(--home-delay) + var(--tile-delay, 0ms)) both; }
+.tenant-home-action:nth-child(4n + 2) { --tile-delay: 35ms; }
+.tenant-home-action:nth-child(4n + 3) { --tile-delay: 70ms; }
+.tenant-home-action:nth-child(4n) { --tile-delay: 105ms; }
+.tenant-home-page :is(a, button) { transition: transform 450ms ease, opacity 400ms ease, scale 160ms ease, background-color 400ms ease, color 400ms ease; }
+.tenant-home-page :is(a, button):active { scale: .97; }
+.tenant-home-page :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.tenant-home-property-card, .tenant-home-stay-summary, .tenant-home-food-card, .tenant-home-no-stay { transition: background-color 400ms ease, border-color 400ms ease; }
+.tenant-home-profile-row img, .tenant-home-property-image img { animation: home-photo-in 450ms both; }
+.home-reveal .tenant-home-property-image { opacity: .5; scale: .96; transition: opacity 450ms ease, scale 450ms ease; }
+.home-reveal.is-visible .tenant-home-property-image { opacity: 1; scale: 1; }
+@keyframes home-header-in { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes home-section-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes home-detail-in { from { opacity: 0; filter: blur(4px); transform: translateY(6px); } to { opacity: 1; filter: blur(0); transform: translateY(0); } }
+@keyframes home-tile-in { from { opacity: 0; transform: translateX(var(--slide-x)); } to { opacity: 1; transform: translateX(0); } }
+@keyframes home-photo-in { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tenant-home-page *, .tenant-home-page *::before, .tenant-home-page *::after { animation: none !important; transition: none !important; }
+  .tenant-home-page .home-reveal, .tenant-home-page .home-reveal * { opacity: 1 !important; filter: none !important; transform: none !important; scale: 1 !important; }
+  .tenant-home-page :is(a, button):active { scale: 1; }
+}

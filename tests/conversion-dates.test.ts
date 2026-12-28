@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { collectionCountdown, conversionBusinessDate, conversionCollectionDate, conversionDateOffset, conversionStatus } from '../src/features/rent/conversionDates';
+
+assert.equal(conversionBusinessDate(new Date('2026-12-28T18:29:59Z')), '2026-12-28');
+assert.equal(conversionBusinessDate(new Date('2026-12-28T18:30:00Z')), '2026-12-29');
+assert.equal(conversionDateOffset('2026-12-28', 10), '2027-01-07');
+assert.equal(conversionDateOffset('2028-02-28', 2), '2028-03-01');
+assert.equal(conversionDateOffset('2027-02-28', 1), '2027-03-01');
+assert.equal(conversionDateOffset('', 1), '');
+assert.equal(conversionCollectionDate('2026-12-28', 2), '2027-01-02');
+assert.equal(conversionCollectionDate('2027-02-01', 31), '2027-02-28');
+assert.equal(conversionCollectionDate('2027-02-28', 28), '2027-02-28');
+assert.equal(conversionCollectionDate('2027-02-29', 2), '');
+const today = conversionBusinessDate();
+assert.equal(conversionStatus('PENDING_TENANT', today), 'Pending tenant approval');
+assert.equal(conversionStatus('PENDING_TENANT', conversionDateOffset(today, -1)), 'Expired');
+assert.equal(conversionStatus('ACCEPTED', conversionDateOffset(today, 1)), 'Scheduled');
+assert.equal(conversionStatus('EXECUTED', today), 'Completed');
+assert.equal(collectionCountdown('2027-01-02','2027-01-04',false,'2026-12-28'),'5 days remaining');
+assert.equal(collectionCountdown('2027-01-02','2027-01-04',false,'2027-01-02'),'Due today');
+assert.equal(collectionCountdown('2027-01-02','2027-01-04',false,'2027-01-03'),'Grace period · 1 days remaining');
+assert.equal(collectionCountdown('2027-01-02','2027-01-04',false,'2027-01-04'),'Final deadline today');
+assert.equal(collectionCountdown('2027-01-02','2027-01-04',false,'2027-01-05'),'Overdue');
+assert.equal(collectionCountdown('2027-01-02','2027-01-04',true,'2027-01-05'),'Paid');
+console.log('Conversion IST date and exclusive checkout tests passed.');

@@ -17,6 +17,14 @@ export function formatPaiseToINR(paise: number): string {
   }).format(rupees);
 }
 
+export function getCurrentRentDiscount(baseRent: number, agreedRent: number): { amount: number; percentage: number } {
+  if (!Number.isFinite(baseRent) || !Number.isFinite(agreedRent) || baseRent <= agreedRent || baseRent <= 0) {
+    return { amount: 0, percentage: 0 };
+  }
+  const amount = Math.round((baseRent - agreedRent) * 100) / 100;
+  return { amount, percentage: Math.round((amount / baseRent) * 10000) / 100 };
+}
+
 export function isValidIndianMobile(mobile: string): boolean {
   const cleaned = mobile.replace(/\s|-|\+91/g, '');
   return /^[6-9]\d{9}$/.test(cleaned);

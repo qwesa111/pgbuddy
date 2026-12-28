@@ -1,1238 +1,702 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ExternalLink, Lock, MapPin, ShieldCheck, UserPlus } from 'lucide-react';
-import { usePGFinder } from '../../context/PGFinderContext';
 import {
-  ActionBtn,
-  ConfirmDialog,
-  KpiCard,
-  ModalSheet,
-  StatusText,
-} from '../../components/ui/Primitives';
+  Building2,
+  FileText,
+  Image as ImageIcon,
+  RefreshCw,
+  ShieldCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { AdminDataTable, TableColumn } from '../../components/ui/AdminDataTable';
-import { UserAccount } from '../../types/pgfinder';
-import { formatINR } from '../../utils/formatters';
-import { useAuth } from '../../auth/AuthContext';
+import { KpiCard, StatusText } from '../../components/ui/Primitives';
+import {
+  getAdminOwnerDetails,
+  getAdminTenantDetails,
+  listAdminAccounts,
+  AccountSummary,
+  OwnerAccountRow,
+  TenantAccountRow,
+} from '../../features/admin/userAdministrationApi';
+import { getPrivatePhotoUrls } from '../../features/properties/propertyApi';
+
+type Tab = 'owners' | 'tenants' | 'roles';
+type JsonRecord = Record<string, unknown>;
+
+const notProvided = (value: unknown) =>
+  value === null || value === undefined || value === '' ? 'Not Provided' : String(value);
+
+const formatDate = (value: unknown) => {
+  if (!value) return 'Not Provided';
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? 'Not Provided' : date.toLocaleString();
+};
+
+const languageLabel = (value: unknown) =>
+  value === 'te' ? 'Telugu' : value === 'hi' ? 'Hindi' : value === 'en' ? 'English' : 'Not Provided';
+
+const arr = (value: unknown): JsonRecord[] => (Array.isArray(value) ? value as JsonRecord[] : []);
+
+function DetailModal({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+  loading,
+  error,
+  onRetry,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true">
+      <div className="w-full sm:max-w-[94vw] sm:h-[90dvh] max-h-[94dvh] flex min-h-0 flex-col overflow-hidden rounded-t-3xl border border-emerald-900/20 bg-white shadow-xl sm:rounded-2xl dark:border-slate-700 dark:bg-[#111827]">
+        <div className="flex shrink-0 items-start justify-between gap-4 bg-[#064E3B] px-5 py-4 text-white">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold">{title}</h2>
+            {subtitle && <p className="mt-0.5 truncate text-xs text-emerald-100">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close dialog" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-white/10">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [scrollbar-width:thin]">
+          {loading ? (
+            <div className="grid gap-3">
+              <div className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+              <div className="h-40 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+            </div>
+          ) : error ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+              <div>{error}</div>
+              {onRetry && (
+                <button type="button" onClick={onRetry} className="mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 font-semibold">
+                  <RefreshCw className="h-4 w-4" /> Retry
+                </button>
+              )}
+            </div>
+          ) : children}
+        </div>
+        <div className="sticky bottom-0 flex shrink-0 justify-end border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-[#111827]">
+          <button type="button" onClick={onClose} className="min-h-10 rounded-xl border border-slate-300 px-5 text-xs font-semibold dark:border-slate-600">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FieldGrid({ fields }: { fields: Array<[string, React.ReactNode]> }) {
+  return (
+    <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-2 dark:border-slate-700">
+      {fields.map(([label, value]) => (
+        <div key={label}>
+          <span className="text-slate-500 dark:text-slate-400">{label}: </span>
+          <span className="font-medium text-slate-900 dark:text-slate-100">{value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function readTenantMedia(mediaId: string) {
+  const { data, error } = await supabase.functions.invoke('tenant-media-read-url', {
+    body: { mediaId, purpose: 'Super Admin account review' },
+  });
+  if (error) {
+    let status = 0;
+    let responseBody = '';
+    if (error.context instanceof Response) {
+      status = error.context.status;
+      try {
+        responseBody = await error.context.clone().text();
+      } catch {
+        responseBody = '';
+      }
+    }
+    throw new Error(
+      `Tenant media request failed (HTTP ${status || 'unknown'}${responseBody ? `: ${responseBody}` : ''})`,
+    );
+  }
+  return String((data as { url?: string })?.url || '');
+}
 
 export const AdminUsersPage: React.FC = () => {
   const navigate = useNavigate();
-  const { account } = useAuth();
-  const {
-    users,
-    properties,
-    rooms,
-    beds,
-    stays,
-    rentInvoices,
-    rentPayments,
-    depositTransactions,
-    complaints,
-    tenantExpenses,
-    unifiedDocuments,
-    ownerSubscriptions,
-    supportTickets,
-    auditLogs,
-    locationRequests,
-    adminUpdateUser,
-    adminSuspendUser,
-    adminRestoreUser,
-    adminArchiveUser,
-  } = usePGFinder();
-
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get('tab') as 'owners' | 'tenants' | 'roles') || 'owners';
-  const [tab, setTab] = useState<'owners' | 'tenants' | 'roles'>(initialTab);
-  const [banner, setBanner] = useState('');
+  const initialTab = (searchParams.get('tab') as Tab) || 'owners';
+  const [tab, setTab] = useState<Tab>(initialTab);
 
-  // Filters
+  const [ownerRows, setOwnerRows] = useState<OwnerAccountRow[]>([]);
+  const [tenantRows, setTenantRows] = useState<TenantAccountRow[]>([]);
+  const [ownerSummary, setOwnerSummary] = useState<AccountSummary | null>(null);
+  const [tenantSummary, setTenantSummary] = useState<AccountSummary | null>(null);
+  const [cities, setCities] = useState<string[]>([]);
+  const [ownerTotal, setOwnerTotal] = useState(0);
+  const [tenantTotal, setTenantTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<10 | 25 | 50 | 100>(10);
+  const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [ownerFilters, setOwnerFilters] = useState<Record<string, string>>({
-    status: 'ALL',
-    plan: 'ALL',
-    city: 'ALL',
-    subStatus: 'ALL',
+    accountStatus: 'ALL', registrationStatus: 'ALL', city: 'ALL',
   });
   const [tenantFilters, setTenantFilters] = useState<Record<string, string>>({
-    status: 'ALL',
-    stayStatus: 'ALL',
-    city: 'ALL',
-    docStatus: 'ALL',
+    accountStatus: 'ALL', registrationStatus: 'ALL', stayStatus: 'ALL',
+    city: 'ALL', stayType: 'ALL', source: 'ALL',
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedOwner, setSelectedOwner] = useState<OwnerAccountRow | null>(null);
+  const [selectedTenant, setSelectedTenant] = useState<TenantAccountRow | null>(null);
+  const [ownerDetail, setOwnerDetail] = useState<JsonRecord | null>(null);
+  const [tenantDetail, setTenantDetail] = useState<JsonRecord | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [propertyDetail, setPropertyDetail] = useState<JsonRecord | null>(null);
+  const [propertyLoading, setPropertyLoading] = useState(false);
+  const [propertyError, setPropertyError] = useState('');
+  const [propertyMedia, setPropertyMedia] = useState<Array<{ photoId: string; url: string }>>([]);
+  const [propertyMediaError, setPropertyMediaError] = useState('');
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
 
-  // Modals
-  const [detailOwner, setDetailOwner] = useState<UserAccount | null>(null);
-  const [ownerModalTab, setOwnerModalTab] = useState<
-    'overview' | 'properties' | 'subscription' | 'documents' | 'support' | 'activity'
-  >('overview');
+  useEffect(() => {
+    if (!previewPhoto) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewPhoto(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewPhoto]);
 
-  const [detailTenant, setDetailTenant] = useState<UserAccount | null>(null);
-  const [tenantModalTab, setTenantModalTab] = useState<
-    'personal' | 'accommodation' | 'pg_location' | 'documents' | 'stays' | 'finance' | 'complaints' | 'consent'
-  >('personal');
+  const activeFilters = tab === 'owners' ? ownerFilters : tenantFilters;
 
-  const [editUser, setEditUser] = useState<UserAccount | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editEmail, setEditEmail] = useState('');
-  const [editMobile, setEditMobile] = useState('');
-  const [editCity, setEditCity] = useState('');
-  const [editBizName, setEditBizName] = useState('');
-  const [editBizAddr, setEditBizAddr] = useState('');
-  const [editNotes, setEditNotes] = useState('');
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      if (tab === 'owners') {
+        const result = await listAdminAccounts<OwnerAccountRow>('OWNER', {
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+          search,
+          accountStatus: ownerFilters.accountStatus,
+          registrationStatus: ownerFilters.registrationStatus,
+          city: ownerFilters.city,
+        });
+        setOwnerRows(result.items);
+        setOwnerTotal(result.totalCount);
+        setOwnerSummary(result.summary);
+        setCities(result.cities);
+      } else if (tab === 'tenants') {
+        const result = await listAdminAccounts<TenantAccountRow>('TENANT', {
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+          search,
+          accountStatus: tenantFilters.accountStatus,
+          registrationStatus: tenantFilters.registrationStatus,
+          stayStatus: tenantFilters.stayStatus,
+          stayType: tenantFilters.stayType,
+          source: tenantFilters.source,
+          city: tenantFilters.city,
+        });
+        setTenantRows(result.items);
+        setTenantTotal(result.totalCount);
+        setTenantSummary(result.summary);
+        setCities(result.cities);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Supabase request failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const [suspendTarget, setSuspendTarget] = useState<UserAccount | null>(null);
-  const [restoreTarget, setRestoreTarget] = useState<UserAccount | null>(null);
-  const [archiveTarget, setArchiveTarget] = useState<UserAccount | null>(null);
+  useEffect(() => {
+    void load();
+  }, [tab, page, pageSize, search, sortKey, sortDir, ownerFilters, tenantFilters]);
 
-  const owners = useMemo(() => users.filter((u) => u.role === 'PG_OWNER' && !u.archived), [users]);
-  const tenants = useMemo(() => users.filter((u) => u.role === 'TENANT' && !u.archived), [users]);
-
-  const ownerCities = useMemo(() => Array.from(new Set(owners.map((o) => o.city))), [owners]);
-  const tenantCities = useMemo(() => Array.from(new Set(tenants.map((t) => t.city))), [tenants]);
-
-  const switchTab = (next: 'owners' | 'tenants' | 'roles') => {
+  const switchTab = (next: Tab) => {
     setTab(next);
+    setPage(1);
+    setSearch('');
     setSearchParams({ tab: next });
   };
 
-  // Owner KPIs
-  const ownerKpis = useMemo(() => {
-    const active = owners.filter((o) => o.status === 'Active').length;
-    const suspended = owners.filter((o) => o.status === 'Suspended').length;
-    const subscribed = owners.filter((o) =>
-      ownerSubscriptions.some((s) => s.ownerId === o.id && s.status === 'Active')
-    ).length;
-    const pendingPropsOwners = owners.filter((o) =>
-      properties.some(
-        (p) =>
-          p.ownerId === o.id &&
-          (p.approvalStatus === 'PENDING_APPROVAL' ||
-            p.approvalStatus === 'UNDER_REVIEW' ||
-            p.approvalStatus === 'RESUBMITTED')
-      )
-    ).length;
-    const newThisMonth = owners.filter((o) => o.registeredAt >= '2026-01-01').length;
-    return { total: owners.length, active, suspended, subscribed, pendingPropsOwners, newThisMonth };
-  }, [owners, ownerSubscriptions, properties]);
-
-  // Tenant KPIs
-  const tenantKpis = useMemo(() => {
-    const active = tenants.filter((t) => t.status === 'Active').length;
-    const suspended = tenants.filter((t) => t.status === 'Suspended').length;
-    const activeStayCount = tenants.filter((t) =>
-      stays.some((s) => s.tenantId === t.id && s.status === 'Active')
-    ).length;
-    const noStayCount = tenants.length - activeStayCount;
-    const newThisMonth = tenants.filter((t) => t.registeredAt >= '2026-01-01').length;
-    return { total: tenants.length, active, suspended, activeStayCount, noStayCount, newThisMonth };
-  }, [tenants, stays]);
-
-  const filteredOwners = useMemo(() => {
-    return owners.filter((o) => {
-      if (ownerFilters.status !== 'ALL' && o.status !== ownerFilters.status) return false;
-      if (ownerFilters.plan !== 'ALL' && (o.subscriptionPlan || 'Basic') !== ownerFilters.plan) return false;
-      if (ownerFilters.city !== 'ALL' && o.city !== ownerFilters.city) return false;
-      const sub = ownerSubscriptions.find((s) => s.ownerId === o.id);
-      const subStatus = sub?.status || 'None';
-      if (ownerFilters.subStatus !== 'ALL' && subStatus !== ownerFilters.subStatus) return false;
-      return true;
-    });
-  }, [owners, ownerFilters, ownerSubscriptions]);
-
-  const filteredTenants = useMemo(() => {
-    return tenants.filter((t) => {
-      if (tenantFilters.status !== 'ALL' && t.status !== tenantFilters.status) return false;
-      if (tenantFilters.city !== 'ALL' && t.city !== tenantFilters.city) return false;
-      const activeStay = stays.find((s) => s.tenantId === t.id && s.status === 'Active');
-      const stayLabel = activeStay ? 'Active' : 'No Active Stay';
-      if (tenantFilters.stayStatus !== 'ALL' && stayLabel !== tenantFilters.stayStatus) return false;
-      const tDocs = unifiedDocuments.filter((d) => d.tenantId === t.id && !d.archived);
-      const docStatus =
-        tDocs.length === 0
-          ? 'Pending'
-          : tDocs.some((d) => d.verificationStatus === 'Verified')
-          ? 'Verified'
-          : tDocs[0].verificationStatus;
-      if (tenantFilters.docStatus !== 'ALL' && docStatus !== tenantFilters.docStatus) return false;
-      return true;
-    });
-  }, [tenants, tenantFilters, stays, unifiedDocuments]);
-
-  const openEditModal = (u: UserAccount) => {
-    setEditUser(u);
-    setEditName(u.name);
-    setEditEmail(u.email);
-    setEditMobile(u.mobile);
-    setEditCity(u.city);
-    setEditBizName(u.businessName || '');
-    setEditBizAddr(u.businessAddress || '');
-    setEditNotes(u.adminNotes || '');
+  const openOwner = async (row: OwnerAccountRow) => {
+    setSelectedOwner(row);
+    setOwnerDetail(null);
+    setDetailError('');
+    setDetailLoading(true);
+    try {
+      setOwnerDetail(await getAdminOwnerDetails(row.id) as JsonRecord);
+    } catch (reason) {
+      setDetailError(reason instanceof Error ? reason.message : 'Failed to load owner details.');
+    } finally {
+      setDetailLoading(false);
+    }
   };
 
-  const ownerColumns: TableColumn<UserAccount>[] = [
-    {
-      key: 'id',
-      label: 'Owner ID',
-      sortable: true,
-      sortValue: (o) => o.id,
-      csvValue: (o) => o.id,
-      render: (o) => <span className="font-mono-num text-[11px] text-[#64748B]">{o.id}</span>,
-    },
-    {
-      key: 'name',
-      label: 'Full Name',
-      sortable: true,
-      sortValue: (o) => o.name,
-      csvValue: (o) => o.name,
-      render: (o) => (
-        <div>
-          <div className="font-semibold text-[#111827] dark:text-[#F9FAFB]">{o.name}</div>
-          {o.businessName && <div className="text-[11px] text-[#64748B]">{o.businessName}</div>}
-        </div>
-      ),
-    },
-    {
-      key: 'mobile',
-      label: 'Mobile & Email',
-      sortable: true,
-      sortValue: (o) => o.email,
-      csvValue: (o) => `${o.mobile} | ${o.email}`,
-      render: (o) => (
-        <div>
-          <div className="font-mono-num">{o.mobile}</div>
-          <div className="text-[11px] text-[#64748B]">{o.email}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'city',
-      label: 'City',
-      sortable: true,
-      sortValue: (o) => o.city,
-      csvValue: (o) => o.city,
-      render: (o) => <span>{o.city}</span>,
-    },
-    {
-      key: 'properties',
-      label: 'Properties / Published',
-      sortable: true,
-      sortValue: (o) => properties.filter((p) => p.ownerId === o.id && !p.archived).length,
-      csvValue: (o) => {
-        const list = properties.filter((p) => p.ownerId === o.id && !p.archived);
-        const app = list.filter((p) => p.approvalStatus === 'APPROVED').length;
-        const pub = list.filter((p) => p.listingStatus === 'PUBLISHED').length;
-        return `${list.length} total / ${app} approved / ${pub} published`;
-      },
-      render: (o) => {
-        const list = properties.filter((p) => p.ownerId === o.id && !p.archived);
-        const app = list.filter((p) => p.approvalStatus === 'APPROVED').length;
-        const pub = list.filter((p) => p.listingStatus === 'PUBLISHED').length;
-        return (
-          <div className="font-mono-num">
-            <span>{list.length} total · {app} app</span>
-            <div className="text-[11px] text-[#64748B]">{pub} published</div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'plan',
-      label: 'Subscription',
-      sortable: true,
-      sortValue: (o) => o.subscriptionPlan || 'Basic',
-      csvValue: (o) => o.subscriptionPlan || 'Basic',
-      render: (o) => {
-        const sub = ownerSubscriptions.find((s) => s.ownerId === o.id);
-        return (
-          <div>
-            <div className="font-semibold">{sub?.planName || o.subscriptionPlan || 'Basic'}</div>
-            <StatusText status={sub?.status || 'Inactive'} />
-          </div>
-        );
-      },
-    },
-    {
-      key: 'status',
-      label: 'Account Status',
-      sortable: true,
-      sortValue: (o) => o.status,
-      csvValue: (o) => o.status,
-      render: (o) => <StatusText status={o.status} />,
-    },
-    {
-      key: 'registeredAt',
-      label: 'Registered',
-      sortable: true,
-      sortValue: (o) => o.registeredAt,
-      csvValue: (o) => o.registeredAt,
-      render: (o) => <span className="font-mono-num text-[#64748B]">{o.registeredAt}</span>,
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      align: 'right',
-      render: (o) => (
-        <div className="flex items-center justify-end gap-1">
-          <ActionBtn
-            kind="view"
-            compact
-            title="View Owner 360° Details"
-            onClick={() => {
-              setDetailOwner(o);
-              setOwnerModalTab('overview');
-            }}
-          />
-          <ActionBtn kind="edit" compact title="Edit Owner Profile" onClick={() => openEditModal(o)} />
-          {o.status === 'Active' ? (
-            <ActionBtn kind="suspend" compact title="Suspend Owner" onClick={() => setSuspendTarget(o)} />
-          ) : (
-            <ActionBtn kind="restore" compact title="Restore Owner" onClick={() => setRestoreTarget(o)} />
-          )}
-          <ActionBtn kind="delete" compact title="Archive Owner" onClick={() => setArchiveTarget(o)} />
-        </div>
-      ),
-    },
+  const openTenant = async (row: TenantAccountRow) => {
+    setSelectedTenant(row);
+    setTenantDetail(null);
+    setDetailError('');
+    setDetailLoading(true);
+    try {
+      setTenantDetail(await getAdminTenantDetails(row.id) as JsonRecord);
+    } catch (reason) {
+      setDetailError(reason instanceof Error ? reason.message : 'Failed to load tenant details.');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const openProperty = async (propertyId: string) => {
+    setPropertyDetail(null);
+    setPropertyMedia([]);
+    setPropertyMediaError('');
+    setPropertyError('');
+    setPropertyLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_get_property_details', { p_property_id: propertyId });
+      if (error) throw error;
+      const detail = data as JsonRecord;
+      setPropertyDetail(detail);
+      const photos = arr(detail.photos);
+      const ids = photos
+        .filter((photo) => photo.uploadStatus === 'VERIFIED')
+        .map((photo) => String(photo.id))
+        .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+      if (ids.length) {
+        const resolved = await getPrivatePhotoUrls(ids);
+        const media = ids.flatMap((photoId) => {
+          const result = resolved[photoId];
+          return result?.url ? [{ photoId, url: result.url }] : [];
+        });
+        setPropertyMedia(media);
+        const failures = ids
+          .map((photoId) => resolved[photoId]?.error)
+          .filter((message): message is string => Boolean(message));
+        if (failures.length) setPropertyMediaError(failures.join(' | '));
+      }
+    } catch (reason) {
+      setPropertyError(reason instanceof Error ? reason.message : 'Failed to load property details.');
+    } finally {
+      setPropertyLoading(false);
+    }
+  };
+
+  const ownerColumns: TableColumn<OwnerAccountRow>[] = [
+    { key: 'id', label: 'Owner ID', csvValue: (r) => r.id, render: (r) => <span className="font-mono text-[11px]">{r.id}</span> },
+    { key: 'name', label: 'Profile / Name', csvValue: (r) => r.fullName, render: (r) => (
+      <div className="flex items-center gap-2"><div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">{r.avatarUrl ? <img src={r.avatarUrl} alt="" className="h-full w-full object-cover" /> : r.fullName.slice(0, 1)}</div><div><div className="font-semibold">{r.fullName}</div><div className="text-[11px] text-slate-500">{r.gender || 'Gender Not Provided'}</div></div></div>
+    ) },
+    { key: 'contact', label: 'Mobile / Email', csvValue: (r) => `${r.mobileNumber || ''} | ${r.email || ''}`, render: (r) => <div><div>{r.mobileNumber || 'Not Provided'}</div><div className="text-[11px] text-slate-500">{r.email || 'Email Not Provided'}</div></div> },
+    { key: 'city', label: 'City', csvValue: (r) => r.city || '', render: (r) => <span>{r.city || 'Not Provided'}</span> },
+    { key: 'properties', label: 'Properties', csvValue: (r) => `${r.totalProperties} total / ${r.approvedProperties} approved / ${r.publishedProperties} published`, render: (r) => <div><div>{r.totalProperties} total · {r.approvedProperties} approved</div><div className="text-[11px] text-slate-500">{r.publishedProperties} published</div></div> },
+    { key: 'tenants', label: 'Active / Stays', csvValue: (r) => `${r.activeTenants} tenants / ${r.occupiedStays} stays`, render: (r) => <div>{r.activeTenants} tenants<div className="text-[11px] text-slate-500">{r.occupiedStays} occupied stays</div></div> },
+    { key: 'status', label: 'Registration / Account', csvValue: (r) => `${r.registrationStatus} / ${r.accountStatus}`, render: (r) => <div className="space-y-1"><StatusText status={r.registrationStatus} /><StatusText status={r.accountStatus} /></div> },
+    { key: 'registered', label: 'Registered', csvValue: (r) => r.createdAt, render: (r) => <span className="text-[11px] text-slate-500">{formatDate(r.createdAt)}</span> },
+    { key: 'actions', label: 'Actions', align: 'right', render: (r) => <button type="button" onClick={() => void openOwner(r)} className="rounded-lg border border-emerald-700 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">View</button> },
   ];
 
-  const tenantColumns: TableColumn<UserAccount>[] = [
-    {
-      key: 'id',
-      label: 'Tenant ID',
-      sortable: true,
-      sortValue: (t) => t.id,
-      csvValue: (t) => t.id,
-      render: (t) => <span className="font-mono-num text-[11px] text-[#64748B]">{t.id}</span>,
-    },
-    {
-      key: 'name',
-      label: 'Full Name',
-      sortable: true,
-      sortValue: (t) => t.name,
-      csvValue: (t) => t.name,
-      render: (t) => <span className="font-semibold text-[#111827] dark:text-[#F9FAFB]">{t.name}</span>,
-    },
-    {
-      key: 'mobile',
-      label: 'Mobile & Email',
-      sortable: true,
-      sortValue: (t) => t.email,
-      csvValue: (t) => `${t.mobile} | ${t.email}`,
-      render: (t) => (
-        <div>
-          <div className="font-mono-num">{t.mobile}</div>
-          <div className="text-[11px] text-[#64748B]">{t.email}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'city',
-      label: 'City',
-      sortable: true,
-      sortValue: (t) => t.city,
-      csvValue: (t) => t.city,
-      render: (t) => <span>{t.city}</span>,
-    },
-    {
-      key: 'activePg',
-      label: 'Active PG / Room & Bed',
-      sortable: true,
-      sortValue: (t) => {
-        const s = stays.find((st) => st.tenantId === t.id && st.status === 'Active');
-        return s ? properties.find((p) => p.id === s.propertyId)?.name || '' : 'No active stay';
-      },
-      csvValue: (t) => {
-        const s = stays.find((st) => st.tenantId === t.id && st.status === 'Active');
-        if (!s) return 'No active stay';
-        const p = properties.find((pr) => pr.id === s.propertyId);
-        const r = rooms.find((rm) => rm.id === s.roomId);
-        const b = beds.find((bd) => bd.id === s.bedId);
-        return `${p?.name || 'PG'} (${r?.roomNumber || ''} / ${b?.bedCode || ''})`;
-      },
-      render: (t) => {
-        const s = stays.find((st) => st.tenantId === t.id && st.status === 'Active');
-        if (!s) return <span className="text-[#64748B]">No active stay</span>;
-        const p = properties.find((pr) => pr.id === s.propertyId);
-        const r = rooms.find((rm) => rm.id === s.roomId);
-        const b = beds.find((bd) => bd.id === s.bedId);
-        return (
-          <div>
-            <div className="font-medium">{p?.name || 'PG'}</div>
-            <div className="text-[11px] text-[#64748B] font-mono-num">
-              Room {r?.roomNumber || '—'} · Bed {b?.bedCode || '—'}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'stayStatus',
-      label: 'Stay Status',
-      sortable: true,
-      sortValue: (t) => (stays.some((s) => s.tenantId === t.id && s.status === 'Active') ? 'Active' : 'Inactive'),
-      csvValue: (t) => (stays.some((s) => s.tenantId === t.id && s.status === 'Active') ? 'Active Stay' : 'No Active Stay'),
-      render: (t) => {
-        const activeStay = stays.find((s) => s.tenantId === t.id && s.status === 'Active');
-        return <StatusText status={activeStay ? 'Active Stay' : 'Inactive'} />;
-      },
-    },
-    {
-      key: 'docStatus',
-      label: 'Documents',
-      sortable: true,
-      sortValue: (t) => {
-        const d = unifiedDocuments.find((doc) => doc.tenantId === t.id && !doc.archived);
-        return d?.verificationStatus || 'Pending';
-      },
-      csvValue: (t) => {
-        const d = unifiedDocuments.find((doc) => doc.tenantId === t.id && !doc.archived);
-        return d?.verificationStatus || 'Pending';
-      },
-      render: (t) => {
-        const d = unifiedDocuments.find((doc) => doc.tenantId === t.id && !doc.archived);
-        return <StatusText status={d?.verificationStatus || 'Pending'} />;
-      },
-    },
-    {
-      key: 'status',
-      label: 'Account Status',
-      sortable: true,
-      sortValue: (t) => t.status,
-      csvValue: (t) => t.status,
-      render: (t) => <StatusText status={t.status} />,
-    },
-    {
-      key: 'registeredAt',
-      label: 'Registered',
-      sortable: true,
-      sortValue: (t) => t.registeredAt,
-      csvValue: (t) => t.registeredAt,
-      render: (t) => <span className="font-mono-num text-[#64748B]">{t.registeredAt}</span>,
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      align: 'right',
-      render: (t) => (
-        <div className="flex items-center justify-end gap-1">
-          <ActionBtn
-            kind="view"
-            compact
-            title="View Tenant 360° Details"
-            onClick={() => {
-              setDetailTenant(t);
-              setTenantModalTab('personal');
-            }}
-          />
-          <ActionBtn kind="edit" compact title="Edit Tenant Profile" onClick={() => openEditModal(t)} />
-          {t.status === 'Active' ? (
-            <ActionBtn kind="suspend" compact title="Suspend Tenant" onClick={() => setSuspendTarget(t)} />
-          ) : (
-            <ActionBtn kind="restore" compact title="Restore Tenant" onClick={() => setRestoreTarget(t)} />
-          )}
-          <ActionBtn kind="delete" compact title="Archive Tenant" onClick={() => setArchiveTarget(t)} />
-        </div>
-      ),
-    },
+  const tenantColumns: TableColumn<TenantAccountRow>[] = [
+    { key: 'id', label: 'Tenant ID', csvValue: (r) => r.id, render: (r) => <span className="font-mono text-[11px]">{r.id}</span> },
+    { key: 'name', label: 'Profile / Name', csvValue: (r) => r.fullName, render: (r) => <div><div className="font-semibold">{r.fullName}</div><div className="text-[11px] text-slate-500">{r.gender || 'Gender Not Provided'}</div></div> },
+    { key: 'contact', label: 'Mobile / Email', csvValue: (r) => `${r.mobileNumber || ''} | ${r.email || ''}`, render: (r) => <div><div>{r.mobileNumber || 'Not Provided'}</div><div className="text-[11px] text-slate-500">{r.email || 'Email Not Provided'}</div></div> },
+    { key: 'city', label: 'City', csvValue: (r) => r.city || '', render: (r) => <span>{r.city || 'Not Provided'}</span> },
+    { key: 'accommodation', label: 'Current PG / Inventory', csvValue: (r) => r.activeStayConflict || r.activeAssignmentConflict ? 'Accommodation conflict' : r.propertyName ? `${r.propertyName} (${r.propertyCode || ''}) / ${r.floorName || ''} / ${r.roomNumber || ''} / ${r.bedLabel || ''}` : 'Not Currently Staying', render: (r) => r.activeStayConflict || r.activeAssignmentConflict ? <div className="text-amber-700 dark:text-amber-300"><div className="font-semibold">Accommodation conflict</div><div className="text-[11px]">Multiple active records; room not confirmed</div></div> : r.propertyName ? <div><div className="font-medium">{r.propertyName}</div><div className="text-[11px] text-slate-500">{r.propertyCode} · {r.floorName} · Room {r.roomNumber} · Bed {r.bedLabel}</div></div> : <span className="text-slate-500">Not Currently Staying</span> },
+    { key: 'sharing', label: 'Sharing / Stay', csvValue: (r) => `${r.sharingType || ''} / ${r.stayType || ''}`, render: (r) => <div>{r.sharingType || 'Not Provided'}<div className="text-[11px] text-slate-500">{r.stayType || 'Not Provided'} · {r.stayStatus || 'Not Currently Staying'}</div></div> },
+    { key: 'joining', label: 'Joining', csvValue: (r) => r.joiningDate || '', render: (r) => <span>{r.joiningDate || 'Not Provided'}</span> },
+    { key: 'status', label: 'Registration / Account', csvValue: (r) => `${r.registrationStatus} / ${r.accountStatus}`, render: (r) => <div className="space-y-1"><StatusText status={r.registrationStatus} /><StatusText status={r.accountStatus} /></div> },
+    { key: 'registered', label: 'Registered', csvValue: (r) => r.createdAt, render: (r) => <span className="text-[11px] text-slate-500">{formatDate(r.createdAt)}</span> },
+    { key: 'actions', label: 'Actions', align: 'right', render: (r) => <button type="button" onClick={() => void openTenant(r)} className="rounded-lg border border-emerald-700 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">View</button> },
   ];
 
-  // Live synced detail objects
-  const activeDetailOwner = detailOwner
-    ? users.find((u) => u.id === detailOwner.id) || detailOwner
-    : null;
-  const activeDetailTenant = detailTenant
-    ? users.find((u) => u.id === detailTenant.id) || detailTenant
-    : null;
+  const exportRows = async () => {
+    const role = tab === 'owners' ? 'OWNER' : 'TENANT';
+    let offset = 0;
+    const all: Array<OwnerAccountRow | TenantAccountRow> = [];
+    while (true) {
+      const result = await listAdminAccounts<OwnerAccountRow | TenantAccountRow>(role, {
+        limit: 100,
+        offset,
+        search,
+        accountStatus: tab === 'owners' ? ownerFilters.accountStatus : tenantFilters.accountStatus,
+        registrationStatus: tab === 'owners' ? ownerFilters.registrationStatus : tenantFilters.registrationStatus,
+        city: tab === 'owners' ? ownerFilters.city : tenantFilters.city,
+        stayStatus: tab === 'tenants' ? tenantFilters.stayStatus : undefined,
+        stayType: tab === 'tenants' ? tenantFilters.stayType : undefined,
+        source: tab === 'tenants' ? tenantFilters.source : undefined,
+      });
+      all.push(...result.items);
+      offset += 100;
+      if (all.length >= result.totalCount || result.items.length === 0) break;
+    }
+    const cols = tab === 'owners' ? ownerColumns : tenantColumns;
+    const headers = cols.filter((c) => c.key !== 'actions').map((c) => `"${c.label.replace(/"/g, '""')}"`);
+    const rows = all.map((row) => cols.filter((c) => c.key !== 'actions').map((col) => {
+      const value = col.csvValue ? col.csvValue(row as never) : '';
+      return `"${String(value ?? '').replace(/"/g, '""')}"`;
+    }).join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = tab === 'owners' ? 'pg-owners.csv' : 'tenants.csv';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const summary = tab === 'owners' ? ownerSummary : tenantSummary;
+  const total = tab === 'owners' ? ownerTotal : tenantTotal;
+
+  const ownerProfile = ownerDetail?.profile as JsonRecord | undefined;
+  const tenantProfile = tenantDetail?.profile as JsonRecord | undefined;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold font-display">User &amp; Role Administration</h1>
-          <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
-            Manage PG owner accounts, tenant accounts, privacy-compliant accommodation visibility, and governance sub-roles.
-          </p>
+          <h1 className="text-xl font-bold">User &amp; Role Administration</h1>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Manage authorized PG owner and tenant accounts.</p>
         </div>
-        {account?.is_super_admin && (
-          <button type="button" onClick={() => navigate('/admin/invitations')} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#047857] px-3 text-xs font-semibold text-white">
-            <UserPlus size={16} /> Invite Admin
-          </button>
-        )}
+        <button type="button" onClick={() => navigate('/admin/invitations')} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#047857] px-3 text-xs font-semibold text-white">
+          <UserPlus className="h-4 w-4" /> Invite Admin
+        </button>
       </div>
 
-      {banner && (
-        <div className="p-3 rounded-xl border border-[#059669]/30 bg-[#059669]/10 text-[#059669] dark:text-[#34D399] text-xs flex items-center justify-between gap-2">
-          <span>{banner}</span>
-          <button type="button" onClick={() => setBanner('')} className="font-semibold underline">
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] w-fit">
-        {[
-          { id: 'owners', label: `PG Owners (${owners.length})` },
-          { id: 'tenants', label: `Tenants (${tenants.length})` },
-          { id: 'roles', label: 'Admin Sub-Roles' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => switchTab(t.id as typeof tab)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
-              tab === t.id
-                ? 'bg-[#047857] text-white dark:bg-[#34D399] dark:text-[#0B1220]'
-                : 'text-[#64748B] dark:text-[#9CA3AF]'
-            }`}
-          >
-            {t.label}
-          </button>
+      <div className="flex w-fit flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-[#111827]">
+        {([
+          ['owners', `PG Owners (${ownerSummary?.total ?? 0})`],
+          ['tenants', `Tenants (${tenantSummary?.total ?? 0})`],
+          ['roles', 'Admin Sub-Roles'],
+        ] as Array<[Tab, string]>).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => switchTab(id)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === id ? 'bg-[#047857] text-white' : 'text-slate-500'}`}>{label}</button>
         ))}
       </div>
 
+      {error && (
+        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <span>{error}</span>
+          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 font-semibold"><RefreshCw className="h-3.5 w-3.5" /> Retry</button>
+        </div>
+      )}
+
       {tab === 'owners' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <KpiCard
-              label="Total PG Owners"
-              value={ownerKpis.total}
-              onClick={() => setOwnerFilters({ status: 'ALL', plan: 'ALL', city: 'ALL', subStatus: 'ALL' })}
-            />
-            <KpiCard
-              label="Active Owners"
-              value={ownerKpis.active}
-              tone="success"
-              onClick={() => setOwnerFilters((f) => ({ ...f, status: 'Active' }))}
-            />
-            <KpiCard
-              label="Suspended Owners"
-              value={ownerKpis.suspended}
-              tone={ownerKpis.suspended > 0 ? 'error' : 'neutral'}
-              onClick={() => setOwnerFilters((f) => ({ ...f, status: 'Suspended' }))}
-            />
-            <KpiCard
-              label="Subscribed Owners"
-              value={ownerKpis.subscribed}
-              tone="primary"
-              onClick={() => setOwnerFilters((f) => ({ ...f, subStatus: 'Active' }))}
-            />
-            <KpiCard
-              label="Pending Verification"
-              value={ownerKpis.pendingPropsOwners}
-              tone={ownerKpis.pendingPropsOwners > 0 ? 'warning' : 'neutral'}
-            />
-            <KpiCard label="New Recent" value={ownerKpis.newThisMonth} tone="info" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <KpiCard label="Total PG Owners" value={summary?.total ?? 0} />
+            <KpiCard label="Active Owners" value={summary?.active ?? 0} tone="success" />
+            <KpiCard label="Suspended Owners" value={summary?.suspended ?? 0} tone="error" />
+            <KpiCard label="Deactivated Owners" value={summary?.deactivated ?? 0} />
+            <KpiCard label="Completed Registration" value={summary?.completed ?? 0} tone="success" />
+            <KpiCard label="New Recent" value={summary?.newRecent ?? 0} tone="info" />
           </div>
-
           <AdminDataTable
-            data={filteredOwners}
+            data={ownerRows}
             columns={ownerColumns}
-            rowKey={(o) => o.id}
-            searchPlaceholder="Search owner ID, name, mobile, email, business, city..."
-            searchExtractor={(o) => `${o.id} ${o.name} ${o.mobile} ${o.email} ${o.businessName || ''} ${o.city}`}
+            rowKey={(row) => row.id}
+            searchPlaceholder="Search owner ID, name, mobile, email or property"
             filters={[
-              {
-                key: 'status',
-                label: 'Account Status',
-                options: [
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Suspended', value: 'Suspended' },
-                ],
-              },
-              {
-                key: 'plan',
-                label: 'Plan',
-                options: [
-                  { label: 'Basic', value: 'Basic' },
-                  { label: 'Pro', value: 'Pro' },
-                  { label: 'Business', value: 'Business' },
-                ],
-              },
-              {
-                key: 'subStatus',
-                label: 'Subscription',
-                options: [
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Grace Period', value: 'Grace Period' },
-                  { label: 'Expired', value: 'Expired' },
-                ],
-              },
-              {
-                key: 'city',
-                label: 'City',
-                options: ownerCities.map((c) => ({ label: c, value: c })),
-              },
+              { key: 'accountStatus', label: 'Account Status', options: [{ label: 'Active', value: 'ACTIVE' }, { label: 'Suspended', value: 'SUSPENDED' }, { label: 'Deactivated', value: 'DEACTIVATED' }] },
+              { key: 'registrationStatus', label: 'Registration Status', options: [{ label: 'Completed', value: 'COMPLETED' }, { label: 'Incomplete', value: 'INCOMPLETE' }] },
+              { key: 'city', label: 'City', options: cities.map((city) => ({ label: city, value: city })) },
             ]}
             filterValues={ownerFilters}
-            onFilterChange={(k, v) => setOwnerFilters((prev) => ({ ...prev, [k]: v }))}
-            onClearFilters={() => setOwnerFilters({ status: 'ALL', plan: 'ALL', city: 'ALL', subStatus: 'ALL' })}
-            exportFilename="pg-owners-export.csv"
+            onFilterChange={(key, value) => { setPage(1); setOwnerFilters((prev) => ({ ...prev, [key]: value })); }}
+            onClearFilters={() => setOwnerFilters({ accountStatus: 'ALL', registrationStatus: 'ALL', city: 'ALL' })}
+            remote={{
+              totalCount: total, page, pageSize, search, sortKey, sortDir, loading,
+              onSearchChange: setSearch, onSortChange: (key, direction) => { setSortKey(key); setSortDir(direction); },
+              onPageChange: setPage, onPageSizeChange: (size) => { setPage(1); setPageSize(size as 10 | 25 | 50 | 100); },
+              onRefresh: () => void load(), onExport: () => void exportRows(),
+            }}
+            emptyTitle="No PG owners found"
+            emptySubtitle="No registered OWNER accounts match the current filters."
           />
         </div>
       )}
 
       {tab === 'tenants' && (
         <div className="space-y-4">
-          <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-[#64748B] dark:text-[#9CA3AF]">
-              <Lock className="w-4 h-4 text-[#047857] dark:text-[#34D399] shrink-0" />
-              <span>
-                Strict privacy rules active: Personal live GPS coordinates are never tracked or listed in Tenant Management. Private tenant expense tracker entries ({tenantExpenses.length} platform entries aggregate only) remain hidden from Admins &amp; Owners.
-              </span>
-            </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <KpiCard label="Total Registered Tenants" value={summary?.total ?? 0} />
+            <KpiCard label="Active Accounts" value={summary?.active ?? 0} tone="success" />
+            <KpiCard label="Suspended" value={summary?.suspended ?? 0} tone="error" />
+            <KpiCard label="Currently Staying" value={summary?.currentlyStaying ?? 0} tone="primary" />
+            <KpiCard label="Not Currently Staying" value={summary?.notCurrentlyStaying ?? 0} />
+            <KpiCard label="New Recent" value={summary?.newRecent ?? 0} tone="info" />
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <KpiCard
-              label="Total Tenants"
-              value={tenantKpis.total}
-              onClick={() => setTenantFilters({ status: 'ALL', stayStatus: 'ALL', city: 'ALL', docStatus: 'ALL' })}
-            />
-            <KpiCard
-              label="Active Accounts"
-              value={tenantKpis.active}
-              tone="success"
-              onClick={() => setTenantFilters((f) => ({ ...f, status: 'Active' }))}
-            />
-            <KpiCard
-              label="Suspended"
-              value={tenantKpis.suspended}
-              tone={tenantKpis.suspended > 0 ? 'error' : 'neutral'}
-              onClick={() => setTenantFilters((f) => ({ ...f, status: 'Suspended' }))}
-            />
-            <KpiCard
-              label="Active PG Stays"
-              value={tenantKpis.activeStayCount}
-              tone="primary"
-              onClick={() => setTenantFilters((f) => ({ ...f, stayStatus: 'Active' }))}
-            />
-            <KpiCard
-              label="No Active Stay"
-              value={tenantKpis.noStayCount}
-              onClick={() => setTenantFilters((f) => ({ ...f, stayStatus: 'No Active Stay' }))}
-            />
-            <KpiCard label="New Recent" value={tenantKpis.newThisMonth} tone="info" />
-          </div>
-
           <AdminDataTable
-            data={filteredTenants}
+            data={tenantRows}
             columns={tenantColumns}
-            rowKey={(t) => t.id}
-            searchPlaceholder="Search tenant ID, name, mobile, email, city..."
-            searchExtractor={(t) => `${t.id} ${t.name} ${t.mobile} ${t.email} ${t.city}`}
+            rowKey={(row) => row.id}
+            searchPlaceholder="Search tenant ID, name, mobile, email, PG or room"
             filters={[
-              {
-                key: 'status',
-                label: 'Account Status',
-                options: [
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Suspended', value: 'Suspended' },
-                ],
-              },
-              {
-                key: 'stayStatus',
-                label: 'Stay Status',
-                options: [
-                  { label: 'Active', value: 'Active' },
-                  { label: 'No Active Stay', value: 'No Active Stay' },
-                ],
-              },
-              {
-                key: 'docStatus',
-                label: 'Document Status',
-                options: [
-                  { label: 'Pending', value: 'Pending' },
-                  { label: 'Verified', value: 'Verified' },
-                  { label: 'Rejected', value: 'Rejected' },
-                  { label: 'Replacement Required', value: 'Replacement Required' },
-                ],
-              },
-              {
-                key: 'city',
-                label: 'City',
-                options: tenantCities.map((c) => ({ label: c, value: c })),
-              },
+              { key: 'accountStatus', label: 'Account Status', options: [{ label: 'Active', value: 'ACTIVE' }, { label: 'Suspended', value: 'SUSPENDED' }, { label: 'Deactivated', value: 'DEACTIVATED' }] },
+              { key: 'registrationStatus', label: 'Registration Status', options: [{ label: 'Completed', value: 'COMPLETED' }, { label: 'Incomplete', value: 'INCOMPLETE' }] },
+              { key: 'stayStatus', label: 'Accommodation', options: [{ label: 'Currently Staying', value: 'ACTIVE' }, { label: 'Not Currently Staying', value: 'NOT_CURRENTLY_STAYING' }] },
+              { key: 'city', label: 'City', options: cities.map((city) => ({ label: city, value: city })) },
+              { key: 'stayType', label: 'Stay Type', options: [{ label: 'Monthly', value: 'MONTHLY' }, { label: 'Daily', value: 'DAILY' }] },
+              { key: 'source', label: 'Onboarding Source', options: [{ label: 'Manual', value: 'MANUAL' }, { label: 'QR', value: 'QR' }] },
             ]}
             filterValues={tenantFilters}
-            onFilterChange={(k, v) => setTenantFilters((prev) => ({ ...prev, [k]: v }))}
-            onClearFilters={() => setTenantFilters({ status: 'ALL', stayStatus: 'ALL', city: 'ALL', docStatus: 'ALL' })}
-            exportFilename="tenants-export.csv"
+            onFilterChange={(key, value) => { setPage(1); setTenantFilters((prev) => ({ ...prev, [key]: value })); }}
+            onClearFilters={() => setTenantFilters({ accountStatus: 'ALL', registrationStatus: 'ALL', stayStatus: 'ALL', city: 'ALL', stayType: 'ALL', source: 'ALL' })}
+            remote={{
+              totalCount: total, page, pageSize, search, sortKey, sortDir, loading,
+              onSearchChange: setSearch, onSortChange: (key, direction) => { setSortKey(key); setSortDir(direction); },
+              onPageChange: setPage, onPageSizeChange: (size) => { setPage(1); setPageSize(size as 10 | 25 | 50 | 100); },
+              onRefresh: () => void load(), onExport: () => void exportRows(),
+            }}
+            emptyTitle="No tenants found"
+            emptySubtitle="No registered TENANT accounts match the current filters."
           />
         </div>
       )}
 
       {tab === 'roles' && (
-        <div className="space-y-4">
-          <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] flex items-center gap-2 text-xs text-[#64748B] dark:text-[#9CA3AF]">
-            <ShieldCheck className="w-4 h-4 text-[#047857] dark:text-[#34D399] shrink-0" />
-            <span>
-              Governance sub-roles define scoped operational duties. Role escalation is protected server-side and disabled from profile self-edit endpoints.
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-            {[
-              { name: 'Operations Admin', scope: 'Inventory oversight, stays, room/bed capacity & checkout settlement monitoring' },
-              { name: 'Verification Admin', scope: 'Independent PG property approvals, GPS coordinate verification & private document review' },
-              { name: 'Support Admin', scope: 'Support help desk, internal moderation notes, dispute tickets & review moderation' },
-              { name: 'Finance Admin', scope: 'Subscription plans, listing entitlements, featured PG campaigns & platform payment records' },
-              { name: 'Events Admin', scope: 'Create, publish & manage Startup Events in Connect discovery feed' },
-              { name: 'Content Admin', scope: 'Platform announcements, CMS copy, FAQs, policies & city rollout switches' },
-            ].map((role) => (
-              <div key={role.name} className="rounded-2xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] p-4">
-                <div className="font-semibold text-sm">{role.name}</div>
-                <p className="text-[#64748B] dark:text-[#9CA3AF] mt-1 leading-relaxed">{role.scope}</p>
-              </div>
-            ))}
-          </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-500 dark:border-slate-700 dark:bg-[#111827]">
+          <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-700" /><strong>Admin sub-role configuration is not available in the current system.</strong></div>
+          <p className="mt-2">No admin governance sub-role records or permissions are implemented. Invite Admin remains unchanged.</p>
         </div>
       )}
 
-      {/* Owner 360 Detail Modal */}
-      <ModalSheet
-        open={Boolean(activeDetailOwner)}
-        onClose={() => setDetailOwner(null)}
-        title={activeDetailOwner ? `PG Owner · ${activeDetailOwner.name}` : 'Owner Details'}
-        subtitle={activeDetailOwner ? `${activeDetailOwner.id} · ${activeDetailOwner.city}` : ''}
-        maxWidth="max-w-3xl"
+      <DetailModal
+        open={Boolean(selectedOwner)}
+        title="Owner Details"
+        subtitle={selectedOwner ? `${selectedOwner.fullName} · ${selectedOwner.id}` : undefined}
+        onClose={() => { setSelectedOwner(null); setOwnerDetail(null); setPropertyDetail(null); setPropertyMedia([]); setPropertyMediaError(''); setPreviewPhoto(null); }}
+        loading={detailLoading}
+        error={detailError}
+        onRetry={() => selectedOwner && void openOwner(selectedOwner)}
       >
-        {activeDetailOwner && (
+        {ownerDetail && ownerProfile && (
           <div className="space-y-4 text-xs">
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-[#E2E8F0] dark:border-[#374151]">
-              {[
-                { id: 'overview', label: 'Overview' },
-                { id: 'properties', label: 'Properties' },
-                { id: 'subscription', label: 'Subscription' },
-                { id: 'documents', label: 'Documents' },
-                { id: 'support', label: 'Support' },
-                { id: 'activity', label: 'Activity' },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setOwnerModalTab(t.id as typeof ownerModalTab)}
-                  className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap ${
-                    ownerModalTab === t.id
-                      ? 'bg-[#047857] text-white dark:bg-[#34D399] dark:text-[#0B1220]'
-                      : 'text-[#64748B] dark:text-[#9CA3AF]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            {ownerModalTab === 'overview' && (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                  <div><span className="text-[#64748B]">Full Name:</span> <span className="font-semibold">{activeDetailOwner.name}</span></div>
-                  <div><span className="text-[#64748B]">Account Status:</span> <StatusText status={activeDetailOwner.status} /></div>
-                  <div><span className="text-[#64748B]">Mobile:</span> <span className="font-mono-num">{activeDetailOwner.mobile}</span></div>
-                  <div><span className="text-[#64748B]">Email:</span> <span>{activeDetailOwner.email}</span></div>
-                  <div><span className="text-[#64748B]">Business Name:</span> <span>{activeDetailOwner.businessName || '—'}</span></div>
-                  <div><span className="text-[#64748B]">City:</span> <span>{activeDetailOwner.city}</span></div>
-                  <div className="sm:col-span-2"><span className="text-[#64748B]">Business Address:</span> <span>{activeDetailOwner.businessAddress || '—'}</span></div>
-                  <div><span className="text-[#64748B]">Registered At:</span> <span className="font-mono-num">{activeDetailOwner.registeredAt}</span></div>
-                  <div><span className="text-[#64748B]">Last Login:</span> <span className="font-mono-num">{activeDetailOwner.lastLoginAt || 'Recent'}</span></div>
-                </div>
-                {activeDetailOwner.suspendedReason && (
-                  <div className="p-3 rounded-xl border border-[#DC2626]/30 bg-[#DC2626]/5 text-[#DC2626]">
-                    Suspended ({activeDetailOwner.suspendedAt}): {activeDetailOwner.suspendedReason}
+            <FieldGrid fields={[
+              ['Full Name', notProvided(ownerProfile.fullName)],
+              ['User UUID', notProvided(ownerProfile.id)],
+              ['Role', 'OWNER'],
+              ['Account Status', notProvided(ownerProfile.accountStatus)],
+              ['Registration Status', notProvided(ownerProfile.registrationStatus)],
+              ['Registered Date', formatDate(ownerProfile.createdAt)],
+              ['Last Updated', formatDate(ownerProfile.updatedAt)],
+            ]} />
+            <section><h3 className="mb-2 font-semibold">Personal and Contact</h3><FieldGrid fields={[
+              ['Mobile Number', notProvided(ownerProfile.mobileNumber)],
+              ['Mobile Verified', ownerProfile.mobileVerifiedAt ? formatDate(ownerProfile.mobileVerifiedAt) : 'Not Verified'],
+              ['Email Address', notProvided(ownerProfile.email)],
+              ['Email Verified', ownerProfile.emailVerified ? 'Verified' : 'Not Verified'],
+              ['Gender', notProvided(ownerProfile.gender)],
+              ['City', notProvided(ownerProfile.city)],
+              ['Preferred Language', languageLabel(ownerProfile.preferredLanguage)],
+            ]} /></section>
+            <section><h3 className="mb-2 font-semibold">Owned Properties</h3>
+              {arr(ownerDetail.properties).length === 0 ? <p className="text-slate-500">No properties found.</p> : (
+                <div className="grid gap-2">{arr(ownerDetail.properties).map((property) => (
+                  <div key={String(property.id)} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="font-semibold">{notProvided(property.propertyName)}</div><div className="text-slate-500">{notProvided(property.propertyCode)} · {notProvided(property.propertyCategory)}</div></div><StatusText status={String(property.approvalStatus)} /></div>
+                  {property.inventory ? <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-slate-500 sm:grid-cols-3">
+                    {Object.entries(property.inventory as JsonRecord).map(([label, value]) => <span key={label}>{label.replace(/([A-Z])/g, ' $1').trim()}: {notProvided(value)}</span>)}
+                  </div> : null}
+                  <div className="mt-2 text-[11px] text-slate-500">{arr(property.photos).length} authorized property photograph record(s)</div>
+                    <div className="mt-2"><button type="button" onClick={() => void openProperty(String(property.id))} className="rounded-lg border border-emerald-700 px-3 py-1.5 font-semibold text-emerald-700 dark:text-emerald-300">View Property Details</button></div>
+                  </div>
+                ))}</div>
+              )}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Owner Documents</h3><p className="text-slate-500">No owner documents are available in the current system.</p></section>
+            <section><h3 className="mb-2 font-semibold">Account and Consent</h3><FieldGrid fields={[
+              ['Account Status', notProvided(ownerProfile.accountStatus)],
+              ['Registration Status', notProvided(ownerProfile.registrationStatus)],
+              ['Mobile Verification', ownerProfile.mobileVerifiedAt ? 'Verified' : 'Not Verified'],
+              ['Email Verification', ownerProfile.emailVerified ? 'Verified' : 'Not Verified'],
+              ['Terms / Privacy / Consent', arr(ownerDetail.consents).length ? arr(ownerDetail.consents).map((c) => `${notProvided(c.termsVersion)} / ${notProvided(c.privacyVersion)} / ${formatDate(c.acceptedAt)}`).join('; ') : 'Not Provided'],
+            ]} /></section>
+            <section><h3 className="mb-2 font-semibold">Referral Details</h3>
+              {ownerDetail.referral ? <FieldGrid fields={[['Referral Code', notProvided((ownerDetail.referral as JsonRecord).code)], ['Status', (ownerDetail.referral as JsonRecord).isActive ? 'Active' : 'Inactive'], ['Attribution Count', notProvided((ownerDetail.referral as JsonRecord).attributions)], ['Referred By', notProvided((ownerDetail.referral as JsonRecord).referredBy)]]} /> : <p className="text-slate-500">Not Provided</p>}
+            </section>
+            {propertyLoading || propertyError || propertyDetail ? (
+              <section className="rounded-xl border border-emerald-700/30 p-3"><h3 className="mb-2 flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4" /> Property Detailed Information</h3>
+                {propertyLoading ? <p>Loading property...</p> : propertyError ? <p className="text-red-600">{propertyError}</p> : propertyDetail && (
+                  <div className="space-y-3"><FieldGrid fields={Object.entries(propertyDetail).filter(([key]) => ['propertyName','propertyCode','propertyCategory','accommodationType','contactPersonName','primaryMobile','alternateMobile','whatsappContact','approvalStatus','listingStatus','publicationStatus','description','approvedAt','createdAt'].includes(key)).map(([key, value]) => [key, notProvided(value)])} />
+                    {propertyMediaError && <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">{propertyMediaError}</p>}
+                    {propertyMedia.length > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{propertyMedia.map((photo) => (
+                      <button key={photo.photoId} type="button" aria-label="Enlarge property photograph" onClick={() => setPreviewPhoto(photo.url)} className="block overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+                        <img src={photo.url} alt="Property photograph" referrerPolicy="no-referrer" className="h-28 w-full cursor-zoom-in object-cover" />
+                      </button>
+                    ))}</div>}
                   </div>
                 )}
-                {activeDetailOwner.adminNotes && (
-                  <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                    <div className="font-semibold mb-0.5">Admin Notes</div>
-                    <p className="text-[#64748B]">{activeDetailOwner.adminNotes}</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {ownerModalTab === 'properties' && (
-              <div className="space-y-2">
-                {properties.filter((p) => p.ownerId === activeDetailOwner.id && !p.archived).map((p) => (
-                  <div key={p.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-semibold">{p.name}</div>
-                      <div className="text-[#64748B]">{p.locality}, {p.city} · {p.category}</div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <StatusText status={p.approvalStatus} />
-                      <StatusText status={p.locationVerificationStatus} />
-                      <StatusText status={p.listingStatus} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {ownerModalTab === 'subscription' && (
-              <div className="space-y-2">
-                {ownerSubscriptions.filter((s) => s.ownerId === activeDetailOwner.id).length === 0 ? (
-                  <p className="text-[#64748B]">No paid subscription assigned (Basic entitlement).</p>
-                ) : (
-                  ownerSubscriptions
-                    .filter((s) => s.ownerId === activeDetailOwner.id)
-                    .map((s) => (
-                      <div key={s.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] space-y-1">
-                        <div className="flex justify-between font-semibold">
-                          <span>{s.planName} ({formatINR(s.amountInr)})</span>
-                          <StatusText status={s.status} />
-                        </div>
-                        <div className="text-[#64748B] font-mono-num">
-                          Period: {s.startDate} to {s.endDate} · Renewal: {s.renewalMode} · Payment: {s.paymentStatus}
-                        </div>
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
-
-            {ownerModalTab === 'documents' && (
-              <div className="space-y-2">
-                {unifiedDocuments.filter((d) => d.ownerId === activeDetailOwner.id && !d.archived).length === 0 ? (
-                  <p className="text-[#64748B]">No owner/property documents uploaded.</p>
-                ) : (
-                  unifiedDocuments
-                    .filter((d) => d.ownerId === activeDetailOwner.id && !d.archived)
-                    .map((d) => (
-                      <div key={d.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex items-center justify-between gap-2">
-                        <div>
-                          <div className="font-semibold">{d.documentType} ({d.category})</div>
-                          <div className="text-[#64748B] font-mono-num">{d.fileName} · {d.uploadedAt}</div>
-                        </div>
-                        <StatusText status={d.verificationStatus} />
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
-
-            {ownerModalTab === 'support' && (
-              <div className="space-y-2">
-                {supportTickets.filter((t) => t.userId === activeDetailOwner.id).length === 0 ? (
-                  <p className="text-[#64748B]">No support tickets from this owner.</p>
-                ) : (
-                  supportTickets
-                    .filter((t) => t.userId === activeDetailOwner.id)
-                    .map((t) => (
-                      <div key={t.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex items-center justify-between">
-                        <div>
-                          <div className="font-semibold">{t.subject}</div>
-                          <div className="text-[#64748B]">{t.category} · {t.createdAt}</div>
-                        </div>
-                        <StatusText status={t.status} />
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
-
-            {ownerModalTab === 'activity' && (
-              <div className="space-y-2">
-                {auditLogs
-                  .filter((a) => a.entityId === activeDetailOwner.id || a.summary.includes(activeDetailOwner.name))
-                  .slice(0, 12)
-                  .map((a) => (
-                    <div key={a.id} className="p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                      <div className="flex justify-between font-medium">
-                        <span>{a.action}</span>
-                        <span className="font-mono-num text-[#64748B]">{a.timestamp.slice(0, 16).replace('T', ' ')}</span>
-                      </div>
-                      <p className="text-[#64748B] mt-0.5">{a.summary}</p>
-                    </div>
-                  ))}
-              </div>
-            )}
+              </section>
+            ) : null}
           </div>
         )}
-      </ModalSheet>
+      </DetailModal>
 
-      {/* Tenant 360 Detail Modal */}
-      <ModalSheet
-        open={Boolean(activeDetailTenant)}
-        onClose={() => setDetailTenant(null)}
-        title={activeDetailTenant ? `Tenant · ${activeDetailTenant.name}` : 'Tenant Details'}
-        subtitle={activeDetailTenant ? `${activeDetailTenant.id} · ${activeDetailTenant.city}` : ''}
-        maxWidth="max-w-3xl"
+      <DetailModal
+        open={Boolean(selectedTenant)}
+        title="Tenant Details"
+        subtitle={selectedTenant ? `${selectedTenant.fullName} · ${selectedTenant.id}` : undefined}
+        onClose={() => { setSelectedTenant(null); setTenantDetail(null); }}
+        loading={detailLoading}
+        error={detailError}
+        onRetry={() => selectedTenant && void openTenant(selectedTenant)}
       >
-        {activeDetailTenant && (() => {
-          const activeStay = stays.find((s) => s.tenantId === activeDetailTenant.id && s.status === 'Active');
-          const activeProp = activeStay ? properties.find((p) => p.id === activeStay.propertyId) : undefined;
-          const activeRoom = activeStay ? rooms.find((r) => r.id === activeStay.roomId) : undefined;
-          const activeBed = activeStay ? beds.find((b) => b.id === activeStay.bedId) : undefined;
-          const tenantInvoices = rentInvoices.filter((i) => i.tenantId === activeDetailTenant.id);
-          const tenantPays = rentPayments.filter((p) => p.tenantId === activeDetailTenant.id && !p.reversed);
-          const tenantDeps = depositTransactions.filter((d) => d.tenantId === activeDetailTenant.id);
-          const tenantComplaints = complaints.filter((c) => c.tenantId === activeDetailTenant.id);
-          const tenantTickets = supportTickets.filter((t) => t.userId === activeDetailTenant.id);
-          const tenantConsentReqs = locationRequests.filter((lr) => lr.tenantId === activeDetailTenant.id);
-
-          return (
-            <div className="space-y-4 text-xs">
-              <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-[#E2E8F0] dark:border-[#374151]">
-                {[
-                  { id: 'personal', label: 'Personal' },
-                  { id: 'accommodation', label: 'Accommodation' },
-                  { id: 'pg_location', label: 'PG Location' },
-                  { id: 'documents', label: 'Documents' },
-                  { id: 'stays', label: 'Stay History' },
-                  { id: 'finance', label: 'Rent & Deposit' },
-                  { id: 'complaints', label: 'Complaints & Support' },
-                  { id: 'consent', label: 'Consented Location' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTenantModalTab(t.id as typeof tenantModalTab)}
-                    className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap ${
-                      tenantModalTab === t.id
-                        ? 'bg-[#047857] text-white dark:bg-[#34D399] dark:text-[#0B1220]'
-                        : 'text-[#64748B] dark:text-[#9CA3AF]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              {tenantModalTab === 'personal' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                  <div><span className="text-[#64748B]">Full Name:</span> <span className="font-semibold">{activeDetailTenant.name}</span></div>
-                  <div><span className="text-[#64748B]">Account Status:</span> <StatusText status={activeDetailTenant.status} /></div>
-                  <div><span className="text-[#64748B]">Mobile:</span> <span className="font-mono-num">{activeDetailTenant.mobile}</span></div>
-                  <div><span className="text-[#64748B]">Email:</span> <span>{activeDetailTenant.email}</span></div>
-                  <div><span className="text-[#64748B]">City:</span> <span>{activeDetailTenant.city}</span></div>
-                  <div><span className="text-[#64748B]">Emergency Contact:</span> <span className="font-mono-num">{activeStay?.emergencyContact || 'On file with stay'}</span></div>
-                  <div><span className="text-[#64748B]">Registered:</span> <span className="font-mono-num">{activeDetailTenant.registeredAt}</span></div>
-                  <div><span className="text-[#64748B]">Language:</span> <span>{activeDetailTenant.languagePreference || 'English'}</span></div>
-                </div>
+        {tenantDetail && tenantProfile && (
+          <div className="space-y-4 text-xs">
+            <FieldGrid fields={[
+              ['Full Name', notProvided(tenantProfile.fullName)], ['Tenant UUID', notProvided(tenantProfile.id)],
+              ['Role', 'TENANT'], ['Account Status', notProvided(tenantProfile.accountStatus)],
+              ['Registration Status', notProvided(tenantProfile.registrationStatus)],
+              ['Registered Date', formatDate(tenantProfile.createdAt)], ['Last Updated', formatDate(tenantProfile.updatedAt)],
+            ]} />
+            <section><h3 className="mb-2 font-semibold">Personal and Contact</h3><FieldGrid fields={[
+              ['Registered Mobile', notProvided(tenantProfile.mobileNumber)],
+              ['Mobile Verification', tenantProfile.mobileVerifiedAt ? 'Verified' : 'Not Verified'],
+              ['Registered Email', notProvided(tenantProfile.email)],
+              ['Email Verification', tenantProfile.emailVerified ? 'Verified' : 'Not Verified'],
+              ['Gender', notProvided(tenantProfile.gender)], ['City', notProvided(tenantProfile.city)],
+              ['Preferred Language', languageLabel(tenantProfile.preferredLanguage)],
+            ]} /></section>
+            <section><h3 className="mb-2 font-semibold">Current Accommodation</h3>
+              {(() => {
+                const activeStays = arr(tenantDetail.stays).filter((stay) => stay.status === 'ACTIVE');
+                if (activeStays.length === 0) return <p className="text-slate-500">Not Currently Staying</p>;
+                if (activeStays.length > 1) return <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">Accommodation conflict: multiple ACTIVE stays exist. Confirmed room and bed are not shown.</p>;
+                const stay = activeStays[0];
+                if (stay.activeAssignmentConflict) return <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">Accommodation conflict: multiple active bed assignments exist. Confirmed room and bed are not shown.</p>;
+                const accommodation = stay.accommodation as JsonRecord | undefined;
+                if (!accommodation) return <p className="text-slate-500">Active stay found, but no active bed assignment is available.</p>;
+                return <FieldGrid fields={[
+                  ['Property', notProvided(stay.propertyName)],
+                  ['Property Code', notProvided(stay.propertyCode)],
+                  ['Property Address', notProvided(stay.propertyAddress)],
+                  ['Owner', notProvided(stay.propertyOwnerName)],
+                  ['Floor', notProvided(accommodation.floorName)],
+                  ['Floor Number', notProvided(accommodation.floorNumber)],
+                  ['Room', notProvided(accommodation.roomNumber)],
+                  ['Room Name', notProvided(accommodation.roomName)],
+                  ['AC', accommodation.ac ? 'Yes' : 'No'],
+                  ['Sharing Type', notProvided(accommodation.sharingType)],
+                  ['Bed', notProvided(accommodation.bedLabel)],
+                  ['Stay Type', notProvided(stay.stayType)],
+                  ['Joining Date', notProvided(stay.joiningDate)],
+                  ['Planned Checkout', notProvided(stay.plannedCheckout)],
+                ]} />;
+              })()}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Stay and Rent Information</h3>
+              {arr(tenantDetail.stays).length === 0 ? <p className="text-slate-500">No stay records found.</p> : (
+                <div className="grid gap-2">{arr(tenantDetail.stays).map((stay) => <div key={String(stay.id)} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><FieldGrid fields={[
+                  ['Stay ID', notProvided(stay.id)], ['Property', notProvided(stay.propertyName)],
+                  ['Stay Type', notProvided(stay.stayType)], ['Joining Date', notProvided(stay.joiningDate)],
+                  ['Planned Checkout', notProvided(stay.plannedCheckout)], ['Actual Checkout', notProvided(stay.actualCheckoutDate)],
+                  ['Base Rent', typeof stay.baseRent === 'number' ? `₹${Number(stay.baseRent).toLocaleString('en-IN')}` : 'Not Provided'],
+                  ['Agreed Rent', typeof stay.agreedRent === 'number' ? `₹${Number(stay.agreedRent).toLocaleString('en-IN')}` : 'Not Provided'],
+                  ['Security Deposit', typeof stay.securityDeposit === 'number' ? `₹${Number(stay.securityDeposit).toLocaleString('en-IN')}` : 'Not Provided'],
+                  ['Pricing Source', notProvided(stay.pricingSource)], ['Status', notProvided(stay.status)],
+                ]} /></div>)}</div>
               )}
-
-              {tenantModalTab === 'accommodation' && (
-                activeStay && activeProp ? (
-                  <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] space-y-2">
-                    <div className="flex justify-between font-semibold text-sm">
-                      <span>{activeProp.name}</span>
-                      <StatusText status={activeStay.status} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div><span className="text-[#64748B]">Owner:</span> {activeProp.ownerName} ({activeProp.ownerMobile})</div>
-                      <div><span className="text-[#64748B]">Room / Bed:</span> <span className="font-mono-num">{activeRoom?.roomNumber || '—'} / {activeBed?.bedCode || '—'}</span></div>
-                      <div><span className="text-[#64748B]">Joining Date:</span> <span className="font-mono-num">{activeStay.joiningDate}</span></div>
-                      <div><span className="text-[#64748B]">Monthly Rent:</span> <span className="font-mono-num">{formatINR(activeStay.monthlyRent)}</span></div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-[#64748B]">No active PG accommodation assigned to this tenant.</p>
-                )
-              )}
-
-              {tenantModalTab === 'pg_location' && (
-                activeProp ? (
-                  <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] space-y-2">
-                    <div className="font-semibold flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-[#047857]" /> Registered PG Property Location (Not Personal Tenant GPS)
-                    </div>
-                    <div className="text-[#64748B]">
-                      {activeProp.address}, {activeProp.locality}, {activeProp.city} — {activeProp.pinCode}
-                    </div>
-                    {activeProp.location ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span className="font-mono-num">
-                          PG Coordinates: {activeProp.location.latitude.toFixed(6)}, {activeProp.location.longitude.toFixed(6)}
-                        </span>
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${activeProp.location.latitude},${activeProp.location.longitude}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#374151] font-semibold text-[#047857] dark:text-[#34D399]"
-                        >
-                          Open PG in Google Maps <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    ) : (
-                      <div className="text-[#D97706]">PG property coordinates not submitted yet.</div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-[#64748B]">Tenant has no active PG property address.</p>
-                )
-              )}
-
-              {tenantModalTab === 'documents' && (
-                <div className="space-y-2">
-                  {unifiedDocuments.filter((d) => d.tenantId === activeDetailTenant.id && !d.archived).length === 0 ? (
-                    <p className="text-[#64748B]">No verification documents on file.</p>
-                  ) : (
-                    unifiedDocuments
-                      .filter((d) => d.tenantId === activeDetailTenant.id && !d.archived)
-                      .map((d) => (
-                        <div key={d.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex items-center justify-between">
-                          <div>
-                            <div className="font-semibold">{d.documentType}</div>
-                            <div className="text-[#64748B] font-mono-num">{d.fileName} · {d.uploadedAt}</div>
-                          </div>
-                          <StatusText status={d.verificationStatus} />
-                        </div>
-                      ))
-                  )}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Tenant Onboarding</h3>
+              {arr(tenantDetail.onboardings).length === 0 ? <p className="text-slate-500">No onboarding records found.</p> : arr(tenantDetail.onboardings).map((onboarding) => (
+                <div key={String(onboarding.id)} className="mb-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><FieldGrid fields={[
+                  ['Onboarding ID', notProvided(onboarding.id)], ['Source', notProvided(onboarding.source)],
+                  ['Status', notProvided(onboarding.status)], ['Submitted Name', notProvided(onboarding.fullName)],
+                  ['Email', notProvided(onboarding.email)], ['Mobile', notProvided(onboarding.mobile)],
+                  ['Alternate Mobile', notProvided(onboarding.alternateMobile)], ['Joining Date', notProvided(onboarding.joiningDate)],
+                  ['Stay Type', notProvided(onboarding.stayType)], ['Consent Date', formatDate(onboarding.consentAt)],
+                  ['Consent Version', notProvided(onboarding.consentVersion)], ['Submitted', formatDate(onboarding.submittedAt)],
+                ]} /></div>
+              ))}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Documents and Photographs</h3>
+              {arr(tenantDetail.media).length === 0 ? <p className="text-slate-500">No verified tenant media found.</p> : arr(tenantDetail.media).map((media) => (
+                <div key={String(media.id)} className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <div><div className="font-semibold">{String(media.documentType || (media.category === 'PHOTO' ? 'Tenant Photograph' : 'Other Document'))}</div><div className="text-slate-500">{notProvided(media.fileName)} · {notProvided(media.mime)} · {notProvided(media.status)}</div></div>
+                  <button type="button" onClick={async () => { try { const url = await readTenantMedia(String(media.id)); window.open(url, '_blank', 'noopener,noreferrer'); } catch (reason) { setDetailError(reason instanceof Error ? reason.message : 'Secure media access failed.'); } }} className="inline-flex items-center gap-1 rounded-lg border border-emerald-700 px-3 py-1.5 font-semibold text-emerald-700">{media.category === 'PHOTO' ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />} View</button>
                 </div>
-              )}
-
-              {tenantModalTab === 'stays' && (
-                <div className="space-y-2">
-                  {stays.filter((s) => s.tenantId === activeDetailTenant.id).length === 0 ? (
-                    <p className="text-[#64748B]">No stay history records.</p>
-                  ) : (
-                    stays
-                      .filter((s) => s.tenantId === activeDetailTenant.id)
-                      .map((s) => {
-                        const p = properties.find((pr) => pr.id === s.propertyId);
-                        return (
-                          <div key={s.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex items-center justify-between">
-                            <div>
-                              <div className="font-semibold">{p?.name || s.propertyId}</div>
-                              <div className="text-[#64748B] font-mono-num">Joined {s.joiningDate} · Rent {formatINR(s.monthlyRent)}</div>
-                            </div>
-                            <StatusText status={s.status} />
-                          </div>
-                        );
-                      })
-                  )}
-                </div>
-              )}
-
-              {tenantModalTab === 'finance' && (
-                <div className="space-y-3">
-                  <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]/40 text-[#64748B]">
-                    Only PG accommodation rent &amp; deposit ledgers are displayed. Tenant private personal expense entries remain strictly private.
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                      <div className="text-[#64748B]">Invoices</div>
-                      <div className="font-bold font-mono-num">{tenantInvoices.length}</div>
-                    </div>
-                    <div className="p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                      <div className="text-[#64748B]">Rent Paid</div>
-                      <div className="font-bold font-mono-num">{formatINR(tenantPays.reduce((s, p) => s + p.amount, 0))}</div>
-                    </div>
-                    <div className="p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                      <div className="text-[#64748B]">Deposit Events</div>
-                      <div className="font-bold font-mono-num">{tenantDeps.length}</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {tenantModalTab === 'complaints' && (
-                <div className="space-y-2">
-                  {tenantComplaints.map((c) => (
-                    <div key={c.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex justify-between">
-                      <div>
-                        <div className="font-semibold">{c.title}</div>
-                        <div className="text-[#64748B]">{c.category} · Priority: {c.priority}</div>
-                      </div>
-                      <StatusText status={c.status} />
-                    </div>
-                  ))}
-                  {tenantTickets.map((t) => (
-                    <div key={t.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] flex justify-between">
-                      <div>
-                        <div className="font-semibold">{t.subject}</div>
-                        <div className="text-[#64748B]">Support Ticket · {t.createdAt}</div>
-                      </div>
-                      <StatusText status={t.status} />
-                    </div>
-                  ))}
-                  {tenantComplaints.length === 0 && tenantTickets.length === 0 && (
-                    <p className="text-[#64748B]">No complaints or support tickets recorded.</p>
-                  )}
-                </div>
-              )}
-
-              {tenantModalTab === 'consent' && (
-                <div className="space-y-2.5">
-                  <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]/40 text-[#64748B]">
-                    Automatic or hidden tracking is forbidden. Only explicit Admin-reviewed, Tenant-consented, time-limited location sharing requests appear here.
-                  </div>
-                  {tenantConsentReqs.length === 0 ? (
-                    <p className="text-[#64748B]">No location sharing requests associated with this tenant.</p>
-                  ) : (
-                    tenantConsentReqs.map((lr) => (
-                      <div key={lr.id} className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] space-y-1">
-                        <div className="flex justify-between font-semibold">
-                          <span>{lr.category} · Requested by {lr.ownerName}</span>
-                          <StatusText status={lr.status} />
-                        </div>
-                        <div className="text-[#64748B]">{lr.reason} — {lr.explanation}</div>
-                        <div className="text-[#64748B] font-mono-num">
-                          Duration: {lr.requestedDurationHours}h · Requested: {lr.requestedAt.slice(0, 16).replace('T', ' ')}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-      </ModalSheet>
-
-      {/* Edit User Modal (Permitted Fields Only) */}
-      <ModalSheet
-        open={Boolean(editUser)}
-        onClose={() => setEditUser(null)}
-        title={editUser ? `Edit ${editUser.role === 'PG_OWNER' ? 'PG Owner' : 'Tenant'} Profile` : 'Edit User'}
-        subtitle="Only permitted profile & admin note fields may be modified."
-      >
-        {editUser && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              adminUpdateUser(editUser.id, {
-                name: editName.trim() || editUser.name,
-                email: editEmail.trim() || editUser.email,
-                mobile: editMobile.trim() || editUser.mobile,
-                city: editCity.trim() || editUser.city,
-                businessName: editUser.role === 'PG_OWNER' ? editBizName.trim() : undefined,
-                businessAddress: editUser.role === 'PG_OWNER' ? editBizAddr.trim() : undefined,
-                adminNotes: editNotes.trim(),
-              });
-              setBanner(`Updated profile for ${editName.trim() || editUser.name}.`);
-              setEditUser(null);
-            }}
-            className="space-y-3 text-xs"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-medium mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                />
-              </div>
-              <div>
-                <label className="block font-medium mb-1">City</label>
-                <input
-                  type="text"
-                  required
-                  value={editCity}
-                  onChange={(e) => setEditCity(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                />
-              </div>
-              <div>
-                <label className="block font-medium mb-1">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                />
-              </div>
-              <div>
-                <label className="block font-medium mb-1">Mobile</label>
-                <input
-                  type="tel"
-                  required
-                  value={editMobile}
-                  onChange={(e) => setEditMobile(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937] font-mono-num"
-                />
-              </div>
-            </div>
-            {editUser.role === 'PG_OWNER' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium mb-1">Business Name</label>
-                  <input
-                    type="text"
-                    value={editBizName}
-                    onChange={(e) => setEditBizName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium mb-1">Business Address</label>
-                  <input
-                    type="text"
-                    value={editBizAddr}
-                    onChange={(e) => setEditBizAddr(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                  />
-                </div>
-              </div>
-            )}
-            <div>
-              <label className="block font-medium mb-1">Admin Governance Notes</label>
-              <textarea
-                rows={3}
-                value={editNotes}
-                onChange={(e) => setEditNotes(e.target.value)}
-                placeholder="Internal verification or compliance remarks..."
-                className="w-full p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-              />
-            </div>
-            <button type="submit" className="w-full h-10 rounded-xl bg-[#047857] text-white font-semibold">
-              Save Permitted Changes
-            </button>
-          </form>
+              ))}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Stay History and Bed Transfers</h3>
+              {arr(tenantDetail.bedAssignments).length === 0 ? <p className="text-slate-500">No bed assignment history found.</p> : arr(tenantDetail.bedAssignments).map((assignment) => (
+                <div key={String(assignment.id)} className="mb-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><FieldGrid fields={[
+                  ['Property', notProvided(assignment.propertyName)], ['Floor', notProvided(assignment.floorName)],
+                  ['Room', notProvided(assignment.roomNumber)], ['Bed', notProvided(assignment.bedLabel)],
+                  ['Sharing', notProvided(assignment.sharingType)], ['Started', formatDate(assignment.startedAt)],
+                  ['Ended', formatDate(assignment.endedAt)], ['Status', notProvided(assignment.status)],
+                ]} /></div>
+              ))}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Checkout Information</h3>
+              {arr(tenantDetail.checkoutRequests).length === 0 ? <p className="text-slate-500">No checkout requests found.</p> : arr(tenantDetail.checkoutRequests).map((checkout) => <div key={String(checkout.id)} className="mb-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><FieldGrid fields={[
+                ['Requested Date', notProvided(checkout.requestedCheckoutDate)], ['Actual Date', notProvided(checkout.actualCheckoutDate)],
+                ['Status', notProvided(checkout.status)], ['Submitted', formatDate(checkout.submittedAt)],
+                ['Reason', notProvided(checkout.checkoutReason)], ['Resolution', notProvided(checkout.adminResolutionReason)],
+              ]} /></div>)}
+            </section>
+            <section><h3 className="mb-2 font-semibold">Account and Consent</h3><FieldGrid fields={[
+              ['Account Status', notProvided(tenantProfile.accountStatus)], ['Registration Status', notProvided(tenantProfile.registrationStatus)],
+              ['Mobile Verification', tenantProfile.mobileVerifiedAt ? 'Verified' : 'Not Verified'],
+              ['Email Verification', tenantProfile.emailVerified ? 'Verified' : 'Not Verified'],
+              ['Consent Records', arr(tenantDetail.consents).length ? arr(tenantDetail.consents).map((c) => `${notProvided(c.termsVersion)} / ${notProvided(c.privacyVersion)} / ${formatDate(c.acceptedAt)}`).join('; ') : 'Not Provided'],
+            ]} /></section>
+            <section><h3 className="mb-2 font-semibold">Referral Details</h3>{tenantDetail.referral ? <FieldGrid fields={[['Referral Code', notProvided((tenantDetail.referral as JsonRecord).code)], ['Status', (tenantDetail.referral as JsonRecord).isActive ? 'Active' : 'Inactive'], ['Attributions', notProvided((tenantDetail.referral as JsonRecord).attributions)], ['Referred By', notProvided((tenantDetail.referral as JsonRecord).referredBy)]]} /> : <p className="text-slate-500">Not Provided</p>}</section>
+          </div>
         )}
-      </ModalSheet>
-
-      <ConfirmDialog
-        open={Boolean(suspendTarget)}
-        onClose={() => setSuspendTarget(null)}
-        title={`Suspend ${suspendTarget?.name || 'User'}`}
-        description="Suspending this account pauses active platform privileges while preserving historical stay, financial, and audit records."
-        confirmLabel="Suspend Account"
-        tone="danger"
-        requireReason
-        reasonLabel="Suspension Reason"
-        onConfirm={(reason) => {
-          if (suspendTarget) {
-            adminSuspendUser(suspendTarget.id, reason);
-            setBanner(`Account ${suspendTarget.name} suspended and logged.`);
-          }
-          setSuspendTarget(null);
-        }}
-      />
-
-      <ConfirmDialog
-        open={Boolean(restoreTarget)}
-        onClose={() => setRestoreTarget(null)}
-        title={`Restore ${restoreTarget?.name || 'User'}`}
-        description="Reactivate this account to Active status?"
-        confirmLabel="Restore Account"
-        tone="primary"
-        requireReason
-        reasonLabel="Restoration Note"
-        onConfirm={(reason) => {
-          if (restoreTarget) {
-            adminRestoreUser(restoreTarget.id, reason);
-            setBanner(`Account ${restoreTarget.name} restored.`);
-          }
-          setRestoreTarget(null);
-        }}
-      />
-
-      <ConfirmDialog
-        open={Boolean(archiveTarget)}
-        onClose={() => setArchiveTarget(null)}
-        title={`Archive ${archiveTarget?.name || 'User'}`}
-        description="Accounts with active stays, properties, or financial ledgers cannot be permanently deleted and will be safely archived."
-        confirmLabel="Archive Account"
-        tone="warning"
-        onConfirm={() => {
-          if (archiveTarget) {
-            const res = adminArchiveUser(archiveTarget.id);
-            setBanner(res.message);
-          }
-          setArchiveTarget(null);
-        }}
-      />
+      </DetailModal>
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Property photograph preview"
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <button
+            type="button"
+            aria-label="Close property photograph preview"
+            onClick={() => setPreviewPhoto(null)}
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={previewPhoto}
+            alt="Enlarged property photograph"
+            referrerPolicy="no-referrer"
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[90dvh] max-w-[94vw] object-contain"
+          />
+        </div>
+      )}
     </div>
   );
 };

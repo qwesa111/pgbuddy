@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { eventApi } from '../../features/startup-events/eventApi';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -9,6 +10,7 @@ import {
   CreditCard,
   FileBarChart,
   FileCheck2,
+  Gift,
   HelpCircle,
   Layers,
   MapPin,
@@ -17,6 +19,7 @@ import {
   Settings,
   Sliders,
   Sparkles,
+  Star,
   Store,
   UserRound,
   Users,
@@ -39,7 +42,6 @@ export const AdminDashboardPage: React.FC = () => {
     users,
     properties,
     beds,
-    events,
     supportTickets,
     auditLogs,
     unifiedDocuments,
@@ -80,7 +82,8 @@ export const AdminDashboardPage: React.FC = () => {
   const openTickets = supportTickets.filter(
     (t) => t.status !== 'Resolved' && t.status !== 'Closed'
   ).length;
-  const upcomingEvents = events.filter((e) => e.status === 'Published').length;
+  const [upcomingEvents, setUpcomingEvents] = useState<number | null>(null);
+  useEffect(() => { let active = true; void eventApi.summary().then(value => { if (active) setUpcomingEvents(value['Published Events']); }).catch(() => { if (active) setUpcomingEvents(null); }); return () => { active = false; }; }, []);
   const activePromotions =
     featuredCampaigns.filter((f) => f.status === 'Active').length +
     localAdCampaigns.filter((a) => a.status === 'Active').length;
@@ -109,6 +112,7 @@ export const AdminDashboardPage: React.FC = () => {
     { label: 'Location Verification', icon: <MapPin />, count: pendingLocations.length, to: '/admin/locations' },
     { label: 'PG Owners', icon: <Users />, to: '/admin/users?tab=owners' },
     { label: 'Tenants', icon: <Users />, to: '/admin/users?tab=tenants' },
+    { label: 'Referrals', icon: <Gift />, to: '/admin/referrals' },
     { label: 'All Properties', icon: <Building2 />, to: '/admin/properties' },
     { label: 'Documents', icon: <FileCheck2 />, count: pendingDocs, to: '/admin/documents' },
     { label: 'Subscriptions', icon: <CreditCard />, to: '/admin/subscriptions' },
@@ -117,8 +121,9 @@ export const AdminDashboardPage: React.FC = () => {
     { label: 'Local Ads', icon: <Store />, to: '/admin/local-ads' },
     { label: 'Advertisers', icon: <Store />, to: '/admin/local-ads' },
     { label: 'AdMob', icon: <Radio />, to: '/admin/more?section=admob' },
-    { label: 'Startup Events', icon: <CalendarPlus />, to: '/admin/more?section=events' },
+    { label: 'Startup Events', icon: <CalendarPlus />, to: '/admin/startup-events' },
     { label: 'Notifications', icon: <Megaphone />, to: '/admin/notifications' },
+    { label: 'Reviews Management', icon: <Star className="text-amber-500 dark:text-amber-400" />, to: '/admin/reviews-ratings' },
     { label: 'Support Desk', icon: <HelpCircle />, count: openTickets, to: '/admin/support' },
     { label: 'Audit Logs', icon: <Activity />, to: '/admin/audit' },
     { label: 'Platform Payments', icon: <BadgeIndianRupee />, to: '/admin/subscriptions?tab=payments' },
@@ -191,7 +196,7 @@ export const AdminDashboardPage: React.FC = () => {
         />
         <KpiCard
           label="Open Support & Events"
-          value={`${openTickets} / ${upcomingEvents}`}
+          value={`${openTickets} / ${upcomingEvents ?? '?'}`}
           subtext="Tickets / Published events"
           onClick={() => navigate('/admin/support')}
         />

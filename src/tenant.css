@@ -432,3 +432,111 @@
   .tenant-sharing-row{grid-template-columns:14px 36px minmax(0,1fr) auto;gap:6px}
   .tenant-bed-icon{width:36px;height:36px}
 }
+
+.tenant-review-entry{border-color:var(--tenant-border);background:var(--tenant-card)}
+.tenant-entry-star{display:grid;place-items:center;width:44px;height:44px;min-height:44px!important;border-radius:10px;color:#d1d5db;transition:color .18s ease,transform .18s ease}
+.tenant-entry-star:hover,.tenant-entry-star:focus-visible{color:#f59e0b;transform:scale(1.08)}
+.tenant-entry-star svg{color:#d1d5db}
+.tenant-entry-star:hover svg,.tenant-entry-star:focus-visible svg{color:#f59e0b}
+.tenant-app.tenant-app-review{display:block;height:100dvh;min-height:100dvh}
+.tenant-app-review .tenant-main{height:100dvh;min-height:100dvh;overflow:hidden}
+.tenant-app-review .tenant-content{height:100%;max-width:none;padding:0}
+.tenant-review-screen{--review-page:#f7f9f8;--review-card:#fff;--review-text:#111827;--review-muted:#64748b;--review-border:#e2e8f0;display:flex;flex-direction:column;width:100%;height:100dvh;overflow:hidden;background:var(--review-page);color:var(--review-text)}
+.dark .tenant-review-screen{--review-page:#0b1220;--review-card:#111827;--review-text:#f9fafb;--review-muted:#b1bdcc;--review-border:#374151}
+.tenant-review-header{position:sticky;z-index:5;top:0;flex-shrink:0;border-bottom:1px solid var(--review-border);background:var(--review-card);padding:calc(4px + env(safe-area-inset-top,0px)) 16px 4px;color:var(--review-text)}
+.tenant-review-header-inner{display:flex;align-items:center;gap:12px;width:100%;max-width:760px;min-height:48px;margin:0 auto}
+.tenant-review-header-inner button{display:grid;place-items:center;width:44px;height:44px;min-height:44px!important;border-radius:10px}
+.tenant-review-header-inner h1{flex:1;font-size:18px;font-weight:700}
+.tenant-review-scroll{min-height:0;flex:1;overflow-y:auto;overscroll-behavior-y:contain}
+.tenant-review-page{display:flex;width:100%;max-width:760px;flex-direction:column;gap:14px;margin:0 auto;padding:14px 16px 20px}
+.tenant-review-panel{border:1px solid var(--review-border);border-radius:14px;background:var(--review-card);padding:16px}
+.tenant-review-property{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid var(--review-border);border-radius:14px;background:var(--review-card);padding:10px}
+.tenant-review-property-image{width:74px;height:74px;flex:0 0 74px;overflow:hidden;border-radius:10px;object-fit:cover}
+.tenant-review-property-copy{min-width:0}
+.tenant-review-property-copy h2{overflow:hidden;font-size:16px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.tenant-review-property-copy p{margin-top:2px;overflow:hidden;color:var(--review-muted);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.tenant-review-verified{display:inline-flex;align-items:center;gap:4px;margin-top:5px;color:#047857;font-size:12px;font-weight:600}
+.dark .tenant-review-verified{color:#6ee7b7}
+.tenant-review-muted{color:var(--review-muted);font-size:13px;line-height:1.45}
+.tenant-review-alert{border:1px solid #fecaca;border-radius:10px;background:#fef2f2;padding:11px 12px;color:#b91c1c;font-size:13px}
+.dark .tenant-review-alert{border-color:#7f1d1d;background:#450a0a;color:#fecaca}
+.tenant-review-primary,.tenant-review-secondary,.tenant-review-danger{display:inline-flex;min-height:48px!important;align-items:center;justify-content:center;gap:8px;border-radius:11px;padding:10px 16px;font-size:14px;font-weight:700}
+.tenant-review-primary{background:#047857;color:#fff}
+.tenant-review-primary:disabled{opacity:.5}
+.tenant-review-secondary{border:1px solid var(--review-border);background:var(--review-card);color:var(--review-text)}
+.tenant-review-danger{border:1px solid #fecaca;background:var(--review-card);color:#b91c1c}
+.tenant-review-section{display:flex;flex-direction:column;gap:12px}
+.tenant-review-section h2,.tenant-review-overall h2{font-size:16px;font-weight:700}
+.tenant-review-progress{align-self:flex-end;color:var(--review-muted);font-size:12px}
+.tenant-review-category-list{display:flex;flex-direction:column}
+.tenant-review-category{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--review-border);padding:9px 0}
+.tenant-review-category-label{display:flex;min-width:0;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.tenant-review-category-label svg{flex-shrink:0;color:var(--review-muted)}
+.tenant-review-category-rating{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.tenant-review-stars{display:flex;align-items:center;gap:1px}
+.tenant-review-star{display:grid;width:44px;height:44px;min-height:44px!important;flex-shrink:0;place-items:center;border-radius:8px;color:#cbd5e1;transition:color .16s ease,transform .16s ease}
+.tenant-review-star.is-selected{color:#f59e0b;transform:scale(1.05)}
+.tenant-review-star:hover{transform:scale(1.08)}
+.tenant-review-rating-caption{margin-top:5px;color:#a16207;font-size:15px;font-weight:700}
+.dark .tenant-review-rating-caption{color:#fcd34d}
+.tenant-review-category-value{color:var(--review-muted);font-size:11px;white-space:nowrap}
+.tenant-review-field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.tenant-review-field input,.tenant-review-field textarea{width:100%;border:1px solid var(--review-border);border-radius:10px;background:var(--review-card);padding:11px 12px;color:var(--review-text);font-size:14px}
+.tenant-review-field textarea{min-height:120px!important;resize:vertical;line-height:1.5}
+.tenant-review-field small{align-self:flex-end;color:var(--review-muted);font-size:11px;font-weight:400}
+.tenant-review-photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tenant-review-photo,.tenant-review-photo-add{position:relative;display:grid;aspect-ratio:1;min-width:0;place-items:center;overflow:hidden;border:1px dashed #94a3b8;border-radius:10px;background:var(--review-page);color:var(--review-muted)}
+.tenant-review-photo img{width:100%;height:100%;object-fit:cover}
+.tenant-review-photo>button{position:absolute;top:3px;right:3px;display:grid;width:30px;height:30px;min-height:30px!important;place-items:center;border-radius:50%;background:#111827cc;color:#fff}
+.tenant-review-photo .tenant-review-photo-retry{top:auto;right:3px;bottom:3px;width:auto;min-width:46px;padding:0 8px;border-radius:7px;font-size:11px}
+.tenant-review-photo-progress{position:absolute;right:3px;bottom:3px;left:3px;border-radius:6px;background:#111827cc;padding:3px;color:#fff;text-align:center;font-size:11px}
+.tenant-review-photo-add{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600}
+.tenant-review-anonymous{padding:12px 14px}
+.tenant-review-switch{display:flex;align-items:center;gap:11px;cursor:pointer}
+.tenant-review-switch input{position:absolute;width:1px;height:1px;opacity:0}
+.tenant-review-switch-track{position:relative;width:42px;height:24px;flex-shrink:0;border-radius:999px;background:#94a3b8;transition:background .18s ease}
+.tenant-review-switch-track:after{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;content:'';transition:transform .18s ease}
+.tenant-review-switch input:checked+.tenant-review-switch-track{background:#047857}
+.tenant-review-switch input:checked+.tenant-review-switch-track:after{transform:translateX(18px)}
+.tenant-review-switch input:focus-visible+.tenant-review-switch-track{outline:3px solid #38bdf8;outline-offset:3px}
+.tenant-review-switch span:last-child{display:flex;flex-direction:column;gap:2px}
+.tenant-review-switch small{color:var(--review-muted);font-size:12px}
+.tenant-review-verification{display:flex;align-items:flex-start;gap:9px;border-radius:11px;background:#ecfdf5;padding:12px;color:#065f46;font-size:12px;line-height:1.45}
+.tenant-review-verification svg{flex-shrink:0}
+.dark .tenant-review-verification{background:#064e3b;color:#d1fae5}
+.tenant-review-footer{position:sticky;z-index:4;bottom:0;flex-shrink:0;border-top:1px solid var(--review-border);background:var(--review-card);padding:9px 16px calc(9px + env(safe-area-inset-bottom,0px))}
+.tenant-review-footer-inner{display:flex;max-width:760px;align-items:center;justify-content:space-between;gap:12px;margin:0 auto}
+.tenant-review-footer-inner>span{display:inline-flex;align-items:center;gap:4px;min-width:76px;color:#a16207;font-size:14px;font-weight:700}
+.dark .tenant-review-footer-inner>span{color:#fcd34d}
+.tenant-review-footer-inner button{flex:1}
+.tenant-review-success{display:flex;flex-direction:column;align-items:center;gap:12px;border:1px solid var(--review-border);border-radius:16px;background:var(--review-card);padding:28px 18px;text-align:center}
+.tenant-review-success-icon{display:grid;width:72px;height:72px;place-items:center;border-radius:50%;background:#dcfce7;color:#15803d;animation:tenant-review-pop .35s ease-out}
+.tenant-review-success h2{font-size:21px;font-weight:700}
+.tenant-review-success>p{color:var(--review-muted);font-size:14px}
+.tenant-review-success-rating{display:flex;align-items:center;gap:4px!important;color:#a16207!important;font-weight:700}
+.tenant-review-success button{width:100%}
+.tenant-review-eyebrow{color:var(--review-muted);font-size:12px;font-weight:600}
+.tenant-review-readonly h2{margin-top:3px;font-size:17px;font-weight:700}
+.tenant-review-status{border-radius:999px;background:#f1f5f9;padding:5px 9px;color:#475569;font-size:11px;font-weight:700}
+.dark .tenant-review-status{background:#1f2937;color:#cbd5e1}
+.tenant-review-read-stars{display:flex;gap:3px;margin-top:9px;color:#f59e0b}
+.tenant-review-read-categories{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tenant-review-read-categories span{border-radius:999px;background:var(--review-page);padding:6px 9px;color:var(--review-muted);font-size:11px}
+.tenant-review-response{margin-top:15px;border-left:3px solid #10b981;border-radius:0 9px 9px 0;background:#ecfdf5;padding:11px 12px;font-size:13px}
+.dark .tenant-review-response{background:#064e3b}
+.tenant-review-response p{margin-top:4px}
+.tenant-review-response-note{color:#a16207;font-size:11px}
+.tenant-review-saved-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tenant-review-saved-photos figure{width:84px;height:84px;overflow:hidden;border-radius:9px;background:var(--review-page)}
+.tenant-review-saved-photos img{width:100%;height:100%;object-fit:cover}
+.tenant-review-skeleton{display:grid;min-height:82px;place-items:center;border-radius:10px;background:#e2e8f0;color:#64748b;font-size:11px}
+.dark .tenant-review-skeleton{background:#1f2937;color:#cbd5e1}
+.tenant-review-page>.tenant-review-skeleton{width:100%;height:100px;animation:tenant-review-pulse 1.4s infinite}
+.tenant-review-page>.tenant-review-skeleton:nth-child(2){height:170px}
+.tenant-review-page>.tenant-review-skeleton:nth-child(3){height:220px}
+.tenant-review-screen .tenant-review-category .tenant-review-star{width:36px;height:38px;min-height:38px!important}
+@keyframes tenant-review-pop{from{transform:scale(.75);opacity:.5}to{transform:scale(1);opacity:1}}
+@keyframes tenant-review-pulse{50%{opacity:.55}}
+@media(min-width:768px){.tenant-review-page{gap:16px;padding:20px 24px 28px}.tenant-review-panel{padding:18px}.tenant-review-category{padding:8px 0}.tenant-review-photo-grid{max-width:420px}}
+@media(max-width:479px){.tenant-review-page{padding-inline:12px}.tenant-review-category{align-items:flex-start;flex-direction:column;gap:3px}.tenant-review-category-rating{width:100%;flex-direction:row;align-items:center;justify-content:space-between}.tenant-review-photo-grid{gap:6px}.tenant-review-footer{padding-inline:12px}}
+@media(min-width:1024px){.tenant-app.tenant-app-review{display:block;grid-template:none;grid-template-rows:none;grid-template-columns:none}.tenant-app-review .tenant-main{grid-column:auto;grid-row:auto}.tenant-review-screen{max-width:100%}}

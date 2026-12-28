@@ -4,6 +4,7 @@ import {
   JoiningRequest,
   PGProperty,
   RentInvoice,
+  RentPayment,
   Room,
   SharingOption,
   TenantStay,
@@ -299,44 +300,203 @@ export const DEMO_JOINING_REQUESTS: JoiningRequest[] = [
   ...rejectedRequests,
 ];
 
-export const DEMO_STAYS: TenantStay[] = approvedAllocations.map((allocation, index) => ({
-  id: `demo-stay-${index + 1}`,
-  tenantId: allocation.tenant[0],
-  tenantName: allocation.tenant[1],
-  tenantMobile: allocation.tenant[3],
-  tenantEmail: allocation.tenant[2],
-  propertyId: allocation.propertyId,
-  floorId: allocation.floorId,
-  roomId: allocation.roomId,
-  bedId: allocation.bedId,
-  joiningDate: allocation.future ? '2026-12-20' : '2026-12-05',
-  monthlyRent: allocation.rent,
-  rentDueDay: 5,
-  securityDeposit: 2000,
-  depositPaid: allocation.future ? 0 : 2000,
-  depositStatus: allocation.future ? 'Pending' : 'Received',
-  status: allocation.future ? 'Checkout Requested' : 'Active',
-  documentStatus: allocation.future ? 'Pending' : 'Verified',
-  agreementAccepted: !allocation.future,
-  stayType: index % 4 === 1 ? 'Daily' : 'Monthly',
-  numberOfDays: index % 4 === 1 ? 7 : undefined,
-  checkoutDate: index % 4 === 1 ? '2026-12-12' : undefined,
-  onboardingSource: index % 2 === 0 ? 'QR' : 'EXPLORE',
-}));
+export const DEMO_STAYS: TenantStay[] = [
+  ...approvedAllocations.map((allocation, index) => ({
+    id: `demo-stay-${index + 1}`,
+    tenantId: allocation.tenant[0],
+    tenantName: allocation.tenant[1],
+    tenantMobile: allocation.tenant[3],
+    tenantEmail: allocation.tenant[2],
+    propertyId: allocation.propertyId,
+    floorId: allocation.floorId,
+    roomId: allocation.roomId,
+    bedId: allocation.bedId,
+    joiningDate: allocation.future ? '2026-12-20' : '2026-12-05',
+    monthlyRent: allocation.rent,
+    rentDueDay: 5,
+    securityDeposit: 2000,
+    depositPaid: allocation.future ? 0 : 2000,
+    depositStatus: allocation.future ? 'Pending' : 'Received',
+    status: allocation.future ? 'Checkout Requested' : 'Active',
+    documentStatus: allocation.future ? 'Pending' : 'Verified',
+    agreementAccepted: !allocation.future,
+    stayType: index % 4 === 1 ? 'Daily' : 'Monthly',
+    numberOfDays: index % 4 === 1 ? 7 : undefined,
+    checkoutDate: index % 4 === 1 ? '2026-12-12' : undefined,
+    onboardingSource: index % 2 === 0 ? 'QR' : 'EXPLORE',
+  } as TenantStay)),
+];
 
-export const DEMO_RENT_INVOICES: RentInvoice[] = DEMO_STAYS.map((stay, index) => ({
-  id: `demo-invoice-${index + 1}`,
-  stayId: stay.id,
-  tenantId: stay.tenantId,
-  tenantName: stay.tenantName,
-  propertyId: stay.propertyId,
-  monthLabel: 'December 2026',
-  dueDate: '2026-12-05',
-  rentAmount: stay.monthlyRent,
-  additionalCharges: 0,
-  paidAmount: index % 3 === 0 ? stay.monthlyRent : index % 3 === 1 ? Math.round(stay.monthlyRent / 2) : 0,
-  status: index % 3 === 0 ? 'Paid' : index % 3 === 1 ? 'Partially Paid' : 'Overdue',
-}));
+const rentTenantProfiles: Array<{
+  name: string;
+  mobile: string;
+  propertyId: string;
+  roomIndex: number;
+  bedIndex: number;
+  total: number;
+  paid: number;
+  overdue: boolean;
+  stayType: 'Monthly' | 'Daily';
+}> = [
+  { name:'Ravi Kumar', mobile:'+91 98765 43210', propertyId:'PG001', roomIndex:0, bedIndex:0, total:6000, paid:6000, overdue:false, stayType:'Monthly' },
+  { name:'Arjun Reddy', mobile:'+91 98765 43211', propertyId:'PG001', roomIndex:0, bedIndex:1, total:6000, paid:0, overdue:true, stayType:'Monthly' },
+  { name:'Kiran Kumar', mobile:'+91 98765 43212', propertyId:'PG001', roomIndex:1, bedIndex:0, total:6500, paid:3500, overdue:false, stayType:'Monthly' },
+  { name:'Suresh Babu', mobile:'+91 98765 43213', propertyId:'PG001', roomIndex:1, bedIndex:1, total:5500, paid:5500, overdue:false, stayType:'Monthly' },
+  { name:'Rahul Sharma', mobile:'+91 98765 43214', propertyId:'PG001', roomIndex:2, bedIndex:0, total:7000, paid:0, overdue:true, stayType:'Monthly' },
+  { name:'Naveen Kumar', mobile:'+91 98765 43215', propertyId:'PG001', roomIndex:2, bedIndex:1, total:4500, paid:2000, overdue:false, stayType:'Monthly' },
+  { name:'Sai Krishna', mobile:'+91 98765 43216', propertyId:'PG001', roomIndex:3, bedIndex:0, total:9000, paid:9000, overdue:false, stayType:'Monthly' },
+  { name:'Praveen Reddy', mobile:'+91 98765 43217', propertyId:'PG001', roomIndex:3, bedIndex:1, total:5000, paid:1500, overdue:true, stayType:'Monthly' },
+  { name:'Akhil Kumar', mobile:'+91 98765 43218', propertyId:'PG001', roomIndex:4, bedIndex:0, total:4500, paid:0, overdue:false, stayType:'Daily' },
+  { name:'Mahesh Babu', mobile:'+91 98765 43219', propertyId:'PG001', roomIndex:4, bedIndex:1, total:6500, paid:6500, overdue:false, stayType:'Monthly' },
+  { name:'Vamsi Krishna', mobile:'+91 98765 43220', propertyId:'PG001', roomIndex:5, bedIndex:0, total:5200, paid:2500, overdue:true, stayType:'Monthly' },
+  { name:'Charan Teja', mobile:'+91 98765 43221', propertyId:'PG001', roomIndex:5, bedIndex:1, total:5800, paid:5800, overdue:false, stayType:'Monthly' },
+  { name:'Divya Menon', mobile:'+91 98765 43222', propertyId:'PG002', roomIndex:0, bedIndex:0, total:4000, paid:4000, overdue:false, stayType:'Daily' },
+  { name:'Lokesh Babu', mobile:'+91 98765 43223', propertyId:'PG002', roomIndex:0, bedIndex:1, total:5500, paid:0, overdue:true, stayType:'Monthly' },
+  { name:'Abhi Reddy', mobile:'+91 98765 43224', propertyId:'PG002', roomIndex:1, bedIndex:0, total:8500, paid:8500, overdue:false, stayType:'Monthly' },
+  { name:'Keerthi Rao', mobile:'+91 98765 43225', propertyId:'PG002', roomIndex:1, bedIndex:1, total:4500, paid:2000, overdue:false, stayType:'Monthly' },
+  { name:'Harish Kumar', mobile:'+91 98765 43226', propertyId:'PG002', roomIndex:2, bedIndex:0, total:3800, paid:0, overdue:false, stayType:'Daily' },
+  { name:'Pavani Sri', mobile:'+91 98765 43227', propertyId:'PG002', roomIndex:2, bedIndex:1, total:5500, paid:5500, overdue:false, stayType:'Monthly' },
+  { name:'Vikram Varma', mobile:'+91 98765 43228', propertyId:'PG002', roomIndex:3, bedIndex:0, total:4000, paid:1800, overdue:true, stayType:'Monthly' },
+  { name:'Mohan Das', mobile:'+91 98765 43229', propertyId:'PG002', roomIndex:3, bedIndex:1, total:6200, paid:6200, overdue:false, stayType:'Monthly' },
+  { name:'Sneha Rani', mobile:'+91 98765 43230', propertyId:'PG002', roomIndex:4, bedIndex:0, total:7200, paid:3500, overdue:false, stayType:'Monthly' },
+  { name:'Rohit Varma', mobile:'+91 98765 43231', propertyId:'PG003', roomIndex:0, bedIndex:0, total:5500, paid:5500, overdue:false, stayType:'Monthly' },
+  { name:'Akash Reddy', mobile:'+91 98765 43232', propertyId:'PG003', roomIndex:0, bedIndex:1, total:3300, paid:0, overdue:false, stayType:'Daily' },
+  { name:'Karthik Reddy', mobile:'+91 98765 43233', propertyId:'PG003', roomIndex:1, bedIndex:0, total:9000, paid:4500, overdue:false, stayType:'Monthly' },
+  { name:'Sandeep Rao', mobile:'+91 98765 43234', propertyId:'PG003', roomIndex:1, bedIndex:1, total:4800, paid:4800, overdue:false, stayType:'Monthly' },
+  { name:'Deepak Nair', mobile:'+91 98765 43235', propertyId:'PG003', roomIndex:2, bedIndex:0, total:4000, paid:0, overdue:true, stayType:'Monthly' },
+  { name:'Anil Chandra', mobile:'+91 98765 43236', propertyId:'PG003', roomIndex:2, bedIndex:1, total:5600, paid:2600, overdue:false, stayType:'Monthly' },
+  { name:'Nikhil Das', mobile:'+91 98765 43237', propertyId:'PG003', roomIndex:3, bedIndex:0, total:6800, paid:6800, overdue:false, stayType:'Monthly' },
+  { name:'Bhavya Sri', mobile:'+91 98765 43238', propertyId:'PG003', roomIndex:3, bedIndex:1, total:4200, paid:1700, overdue:false, stayType:'Daily' },
+  { name:'Satya Rao', mobile:'+91 98765 43239', propertyId:'PG003', roomIndex:4, bedIndex:0, total:7500, paid:7500, overdue:false, stayType:'Monthly' },
+];
+
+rentTenantProfiles.forEach((profile, index) => {
+  const rooms = DEMO_ROOMS.filter((room) => room.propertyId === profile.propertyId);
+  const room = rooms[profile.roomIndex] || rooms[0];
+  const bed = DEMO_BEDS.filter((item) => item.roomId === room.id)[profile.bedIndex] ||
+    DEMO_BEDS.find((item) => item.roomId === room.id)!;
+  DEMO_STAYS.push({
+    id: `rent-stay-${index + 1}`,
+    tenantId: `rent-tenant-${index + 1}`,
+    tenantName: profile.name,
+    tenantMobile: profile.mobile,
+    tenantEmail: `${profile.name.toLowerCase().replaceAll(' ', '.')}@example.com`,
+    propertyId: profile.propertyId,
+    floorId: room.floorId,
+    roomId: room.id,
+    bedId: bed.id,
+    joiningDate: '2026-12-01',
+    monthlyRent: profile.total,
+    rentDueDay: 5,
+    securityDeposit: 2000,
+    depositPaid: 2000,
+    depositStatus: 'Received',
+    status: 'Active',
+    documentStatus: 'Verified',
+    agreementAccepted: true,
+    stayType: profile.stayType,
+  });
+});
+
+export const DEMO_RENT_INVOICES: RentInvoice[] = [
+  ...rentTenantProfiles.map((profile, index) => {
+    const stay = DEMO_STAYS.find((item) => item.id === `rent-stay-${index + 1}`)!;
+    const balance = profile.total - profile.paid;
+    const status: RentInvoice['status'] =
+      balance === 0 ? 'Paid' : profile.paid === 0 ? (profile.overdue ? 'Overdue' : 'Upcoming') : 'Partially Paid';
+    return {
+      id: `dec-invoice-${index + 1}`,
+      stayId: stay.id,
+      tenantId: stay.tenantId,
+      tenantName: profile.name,
+      propertyId: profile.propertyId,
+      monthLabel: 'December 2026',
+      dueDate: '2026-12-05',
+      rentAmount: profile.total,
+      additionalCharges: 0,
+      paidAmount: profile.paid,
+      status,
+    };
+  }),
+  ...rentTenantProfiles.slice(0, 10).map((profile, index) => {
+    const stay = DEMO_STAYS.find((item) => item.id === `rent-stay-${index + 1}`)!;
+    return {
+      id: `nov-invoice-${index + 1}`,
+      stayId: stay.id,
+      tenantId: stay.tenantId,
+      tenantName: profile.name,
+      propertyId: profile.propertyId,
+      monthLabel: 'November 2026',
+      dueDate: '2026-11-05',
+      rentAmount: profile.total,
+      additionalCharges: 0,
+      paidAmount: index % 3 === 0 ? profile.total : index % 3 === 1 ? Math.round(profile.total * 0.5) : 0,
+      status: (index % 3 === 0 ? 'Paid' : index % 3 === 1 ? 'Partially Paid' : 'Overdue') as RentInvoice['status'],
+    };
+  }),
+  ...rentTenantProfiles.slice(10, 16).map((profile, index) => {
+    const stay = DEMO_STAYS.find((item) => item.id === `rent-stay-${index + 11}`)!;
+    return {
+      id: `oct-invoice-${index + 1}`,
+      stayId: stay.id,
+      tenantId: stay.tenantId,
+      tenantName: profile.name,
+      propertyId: profile.propertyId,
+      monthLabel: 'October 2026',
+      dueDate: '2026-10-05',
+      rentAmount: profile.total,
+      additionalCharges: 0,
+      paidAmount: index % 2 === 0 ? profile.total : Math.round(profile.total * 0.4),
+      status: (index % 2 === 0 ? 'Paid' : 'Partially Paid') as RentInvoice['status'],
+    };
+  }),
+];
+
+export const DEMO_RENT_PAYMENTS: RentPayment[] = DEMO_RENT_INVOICES.flatMap((invoice, invoiceIndex) => {
+  if (invoice.paidAmount <= 0) return [];
+  if (invoice.paidAmount >= invoice.rentAmount) {
+    return [{
+      id: `demo-rent-payment-${invoiceIndex + 1}`,
+      invoiceId: invoice.id,
+      tenantId: invoice.tenantId,
+      propertyId: invoice.propertyId,
+      amount: invoice.paidAmount,
+      method: (invoiceIndex % 3 === 0 ? 'UPI' : invoiceIndex % 3 === 1 ? 'Cash' : 'Bank Transfer') as RentPayment['method'],
+      reference: `DEMO-${String(invoiceIndex + 1001).padStart(6, '0')}`,
+      paidAt: invoice.dueDate,
+      recordedBy: 'PG Owner',
+      notes: 'Demo rent payment',
+    }];
+  }
+  const firstInstallment = Math.round(invoice.paidAmount * 0.55);
+  const secondInstallment = invoice.paidAmount - firstInstallment;
+  return [
+    {
+      id: `demo-rent-payment-${invoiceIndex + 1}-a`,
+      invoiceId: invoice.id,
+      tenantId: invoice.tenantId,
+      propertyId: invoice.propertyId,
+      amount: firstInstallment,
+      method: 'UPI',
+      reference: `DEMO-${String(invoiceIndex + 1001).padStart(6, '0')}-A`,
+      paidAt: invoice.dueDate,
+      recordedBy: 'PG Owner',
+      notes: 'First installment',
+    },
+    {
+      id: `demo-rent-payment-${invoiceIndex + 1}-b`,
+      invoiceId: invoice.id,
+      tenantId: invoice.tenantId,
+      propertyId: invoice.propertyId,
+      amount: secondInstallment,
+      method: invoiceIndex % 2 === 0 ? 'Cash' : 'Bank Transfer',
+      reference: `DEMO-${String(invoiceIndex + 1001).padStart(6, '0')}-B`,
+      paidAt: invoice.monthLabel === 'December 2026' ? '2026-12-08' : invoice.dueDate,
+      recordedBy: 'PG Owner',
+      notes: 'Second installment',
+    },
+  ];
+});
 
 export const applyDemoPropertyOverrides = (properties: PGProperty[]): PGProperty[] => {
   const baseByOriginalId = new Map([

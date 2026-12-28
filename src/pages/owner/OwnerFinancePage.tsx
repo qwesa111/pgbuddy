@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { BellRing, Download, Plus, RotateCcw } from 'lucide-react';
+import { BellRing, CalendarX, CircleAlert, CircleCheck, Clock, Download, Plus, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { usePGFinder } from '../../context/PGFinderContext';
 import { ActionBtn, KpiCard, ModalSheet, StatusText } from '../../components/ui/Primitives';
 import { exportRowsToCsv, formatINR } from '../../utils/formatters';
@@ -31,6 +31,7 @@ export const OwnerFinancePage: React.FC = () => {
     properties,
     floors,
     rooms,
+    beds,
     stays,
     rentInvoices,
     rentPayments,
@@ -81,11 +82,23 @@ export const OwnerFinancePage: React.FC = () => {
 
   // Rent modals
   const [viewInvoice, setViewInvoice] = useState<RentInvoice | null>(null);
+  const [viewInvoiceMode, setViewInvoiceMode] = useState<'details' | 'receipt'>('details');
   const [payInvoice, setPayInvoice] = useState<RentInvoice | null>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState<RentPayment['method']>('UPI');
   const [payRef, setPayRef] = useState('');
   const [payNotes, setPayNotes] = useState('');
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [rentSearch, setRentSearch] = useState('');
+  const [rentStatusFilter, setRentStatusFilter] = useState<'ALL' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Overdue'>(searchParams.get('status') === 'Unpaid' ? 'Unpaid' : 'ALL');
+  const [rentMonth, setRentMonth] = useState(() => searchParams.get('month') || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
+  const [rentFloorFilter, setRentFloorFilter] = useState('ALL');
+  const [rentRoomFilter, setRentRoomFilter] = useState('ALL');
+  const [rentDueFilter, setRentDueFilter] = useState<'ALL' | 'Upcoming' | 'Due Today' | 'Overdue'>('ALL');
+  const [rentStayTypeFilter, setRentStayTypeFilter] = useState<'ALL' | 'Monthly' | 'Daily'>('ALL');
+  const [rentMethodFilter, setRentMethodFilter] = useState<'ALL' | RentPayment['method']>('ALL');
+  const [rentSort, setRentSort] = useState<'Highest pending' | 'Due date' | 'Tenant name' | 'Recently paid'>('Highest pending');
+  const [rentFilterOpen, setRentFilterOpen] = useState(false);
 
   // Reverse Payment modal
   const [viewPayment, setViewPayment] = useState<RentPayment | null>(null);
@@ -333,8 +346,199 @@ export const OwnerFinancePage: React.FC = () => {
               Generate Dec 2026 Rent
             </button>
           </div>
-
-          <div className="overflow-x-auto">
+          {(() => {
+            const today = new Date().toISOString().slice(0, 10);
+            const monthInvoices = invoices.filter((inv) => !rentMonth || inv.dueDate.startsWith(rentMonth));
+            const expected = monthInvoices.reduce((sum, inv) => sum + inv.rentAmount + inv.additionalCharges, 0);
+            const collected = monthInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
+            const outstanding = Math.max(0, expected - collected);
+            const percent = expected > 0 ? Math.round((collected / expected) * 1000) / 10 : 0;
+            const derivedStatus = (inv: RentInvoice) => {
+              const balance = Math.max(0, inv.rentAmount + inv.additionalCharges - inv.paidAmount);
+              if (balance === 0) return 'Paid';
+              return inv.paidAmount > 0 ? 'Partially Paid' : 'Unpaid';
+            };
+            const overdueCount = monthInvoices.filter((inv) => {
+              const balance = Math.max(0, inv.rentAmount + inv.additionalCharges - inv.paidAmount);
+              return balance > 0 && inv.dueDate < today;
+            }).length;
+            const statusCounts = {
+              Paid: monthInvoices.filter((inv) => derivedStatus(inv) === 'Paid').length,
+              Unpaid: monthInvoices.filter((inv) => derivedStatus(inv) === 'Unpaid').length,
+              'Partially Paid': monthInvoices.filter((inv) => derivedStatus(inv) === 'Partially Paid').length,
+              Overdue: overdueCount,
+            };
+            const filteredInvoices = monthInvoices.filter((inv) => {
+              const stay = stays.find((item) => item.id === inv.stayId);
+              const property = properties.find((item) => item.id === inv.propertyId);
+              const room = rooms.find((item) => item.id === stay?.roomId);
+              const bed = beds.find((item) => item.id === stay?.bedId);
+              const query = rentSearch.trim().toLowerCase();
+              if (query) {
+                const searchable = [inv.tenantName, stay?.tenantMobile || '', room?.roomNumber || '', bed?.bedCode || '', property?.name || ''].join(' ').toLowerCase();
+                if (!searchable.includes(query)) return false;
+              }
+              if (rentStatusFilter !== 'ALL') {
+                if (rentStatusFilter === 'Overdue') {
+                  const balance = Math.max(0, inv.rentAmount + inv.additionalCharges - inv.paidAmount);
+                  if (!(balance > 0 && inv.dueDate < today)) return false;
+                } else if (derivedStatus(inv) !== rentStatusFilter) return false;
+              }
+              if (rentFloorFilter !== 'ALL' && stay?.floorId !== rentFloorFilter) return false;
+              if (rentRoomFilter !== 'ALL' && stay?.roomId !== rentRoomFilter) return false;
+              if (rentStayTypeFilter !== 'ALL' && stay?.stayType !== rentStayTypeFilter) return false;
+              const balance = Math.max(0, inv.rentAmount + inv.additionalCharges - inv.paidAmount);
+              if (rentDueFilter === 'Overdue' && !(balance > 0 && inv.dueDate < today)) return false;
+              if (rentDueFilter === 'Due Today' && inv.dueDate !== today) return false;
+              if (rentDueFilter === 'Upcoming' && !(balance > 0 && inv.dueDate > today)) return false;
+              if (rentMethodFilter !== 'ALL') {
+                const hasMethod = rentPayments.some((payment) => !payment.reversed && payment.invoiceId === inv.id && payment.method === rentMethodFilter);
+                if (!hasMethod) return false;
+              }
+              return true;
+            }).sort((a, b) => {
+              const balanceA = Math.max(0, a.rentAmount + a.additionalCharges - a.paidAmount);
+              const balanceB = Math.max(0, b.rentAmount + b.additionalCharges - b.paidAmount);
+              if (rentSort === 'Highest pending') return balanceB - balanceA;
+              if (rentSort === 'Due date') return a.dueDate.localeCompare(b.dueDate);
+              if (rentSort === 'Tenant name') return a.tenantName.localeCompare(b.tenantName);
+              const lastA = rentPayments.filter((payment) => payment.invoiceId === a.id && !payment.reversed).sort((x,y) => y.paidAt.localeCompare(x.paidAt))[0]?.paidAt || '';
+              const lastB = rentPayments.filter((payment) => payment.invoiceId === b.id && !payment.reversed).sort((x,y) => y.paidAt.localeCompare(x.paidAt))[0]?.paidAt || '';
+              return lastB.localeCompare(lastA);
+            });
+            return (
+              <>
+                <div className="owner-rent-period-row">
+                  <label>Billing period <input type="month" value={rentMonth} onChange={(event) => setRentMonth(event.target.value)} /></label>
+                  <button type="button" onClick={() => setRentFilterOpen(true)}><SlidersHorizontal /> Filters</button>
+                </div>
+                <section className="owner-rent-financial-summary">
+                  <div><span>Total expected rent</span><strong>{formatINR(expected)}</strong></div>
+                  <div><span>Collected rent</span><strong>{formatINR(collected)}</strong></div>
+                  <div><span>Outstanding rent</span><strong>{formatINR(outstanding)}</strong></div>
+                  <div><span>Total tenants</span><strong>{monthInvoices.length}</strong></div>
+                  <div className="owner-rent-progress"><span><b>{percent}%</b> collected</span><progress value={collected} max={Math.max(1, expected)} /></div>
+                </section>
+                <div className="owner-rent-status-grid">
+                  {([
+                    ['Paid', CircleCheck, '#047857', '#ECFDF5'],
+                    ['Unpaid', CircleAlert, '#DC2626', '#FEF2F2'],
+                    ['Partially Paid', Clock, '#B45309', '#FFFBEB'],
+                    ['Overdue', CalendarX, '#9F1239', '#FFF1F2'],
+                  ] as const).map(([label, Icon, color, background]) => (
+                    <button key={label} type="button" aria-pressed={rentStatusFilter === label} onClick={() => setRentStatusFilter(rentStatusFilter === label ? 'ALL' : label)} className={`owner-rent-status-card${rentStatusFilter === label ? ' selected' : ''}`} style={{ color, background }}>
+                      <Icon /><strong>{statusCounts[label]}</strong><span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="owner-rent-search-row">
+                  <label><Search /><input value={rentSearch} onChange={(event) => setRentSearch(event.target.value)} placeholder="Search tenant, room or bed..." />{rentSearch && <button type="button" aria-label="Clear search" onClick={() => setRentSearch('')}><X /></button>}</label>
+                </div>
+                {(rentStatusFilter !== 'ALL' || rentSearch) && <div className="owner-rent-active-row"><span>{filteredInvoices.length} invoice{filteredInvoices.length === 1 ? '' : 's'} found</span><button type="button" onClick={() => { setRentSearch(''); setRentStatusFilter('ALL'); }}>Clear filters</button></div>}
+                {filteredInvoices.length === 0 ? (
+                  <div className="owner-inventory-empty"><Search /><h3>No matching rent records</h3><p>Try another search or status filter.</p></div>
+                ) : (
+                  <div className="owner-rent-card-grid">
+                    {filteredInvoices.map((inv) => {
+                      const stay = stays.find((item) => item.id === inv.stayId);
+                      const property = properties.find((item) => item.id === inv.propertyId);
+                      const floor = floors.find((item) => item.id === stay?.floorId);
+                      const room = rooms.find((item) => item.id === stay?.roomId);
+                      const bed = beds.find((item) => item.id === stay?.bedId);
+                      const total = inv.rentAmount + inv.additionalCharges;
+                      const balance = Math.max(0, total - inv.paidAmount);
+                      const status = derivedStatus(inv);
+                      const overdue = balance > 0 && inv.dueDate < today;
+                      const overdueDays = overdue ? Math.max(0, Math.floor((new Date(today).getTime() - new Date(inv.dueDate).getTime()) / 86400000)) : 0;
+                      const tone = status === 'Paid' ? 'paid' : status === 'Partially Paid' ? 'partial' : 'unpaid';
+                      const initials = inv.tenantName.split(' ').map((part) => part[0]).join('').slice(0, 2);
+                      const paymentHistory = rentPayments.filter((payment) => payment.invoiceId === inv.id && !payment.reversed);
+                      const lastPayment = paymentHistory[0]?.paidAt;
+                      return (
+                        <article key={inv.id} className={`owner-rent-card owner-rent-card-${tone}`}>
+                          <header>
+                            <div className="owner-rent-avatar">{initials}</div>
+                            <div className="owner-rent-tenant"><strong>{inv.tenantName}</strong><span>{property?.name}</span><small>{floor?.name || 'Floor'} · Room {room?.roomNumber || '—'} · Bed {bed?.bedCode || '—'}</small></div>
+                            <div className="owner-rent-badges">
+                              {status === 'Paid' ? <span className="paid"><CircleCheck /> Fully Paid</span> : status === 'Partially Paid' ? <span className="partial"><Clock /> Partially Paid</span> : <span className="unpaid"><CircleAlert /> Unpaid</span>}
+                              {overdue && <span className="overdue"><CalendarX /> Overdue {overdueDays}d</span>}
+                            </div>
+                          </header>
+                          <div className="owner-rent-financials">
+                            <div><span>Total Rent</span><strong>{formatINR(total)}</strong></div>
+                            <div><span>Amount Paid</span><strong className="paid">{formatINR(inv.paidAmount)}</strong></div>
+                            <div><span>Remaining</span><strong className={balance === 0 ? 'paid' : 'pending'}>{formatINR(balance)}</strong></div>
+                          </div>
+                          {status === 'Partially Paid' && <div className="owner-rent-card-progress"><progress value={inv.paidAmount} max={Math.max(1, total)} /><span>{Math.round((inv.paidAmount / total) * 100)}% paid</span></div>}
+                          <div className="owner-rent-dates"><span>Due: <b>{inv.dueDate}</b></span>{lastPayment && <span>Last payment: <b>{lastPayment}</b></span>}</div>
+                          <div className="owner-rent-actions">
+                            <button type="button" onClick={() => { setViewInvoiceMode('details'); setViewInvoice(inv); }}>View Details</button>
+                            {balance > 0 ? <button type="button" className="collect" onClick={() => { setPayInvoice(inv); setPayAmount(String(balance)); setPayRef(''); setPayNotes(''); }}>Collect Rent</button> : <button type="button" onClick={() => { setViewInvoiceMode('receipt'); setViewInvoice(inv); }}>View Receipt</button>}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <ModalSheet open={rentFilterOpen} onClose={() => setRentFilterOpen(false)} title="Rent collection filters" subtitle="Filter tenant rent records">
+                  <div className="owner-rent-filter-panel space-y-3">
+                    <label className="tenant-field">Payment status
+                      <select value={rentStatusFilter} onChange={(event) => setRentStatusFilter(event.target.value as typeof rentStatusFilter)}>
+                        <option value="ALL">All statuses</option><option value="Paid">Paid</option><option value="Unpaid">Unpaid</option><option value="Partially Paid">Partially Paid</option><option value="Overdue">Overdue</option>
+                      </select>
+                    </label>
+                    <label className="tenant-field">Billing period
+                      <input type="month" value={rentMonth} onChange={(event) => setRentMonth(event.target.value)} />
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="tenant-field">Floor
+                        <select value={rentFloorFilter} onChange={(event) => { setRentFloorFilter(event.target.value); setRentRoomFilter('ALL'); }}>
+                          <option value="ALL">All floors</option>
+                          {floors.filter((floor) => ownerSelectedPropertyId === 'ALL' || floor.propertyId === ownerSelectedPropertyId).map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="tenant-field">Room
+                        <select value={rentRoomFilter} onChange={(event) => setRentRoomFilter(event.target.value)}>
+                          <option value="ALL">All rooms</option>
+                          {rooms.filter((room) => ownerSelectedPropertyId === 'ALL' || room.propertyId === ownerSelectedPropertyId).filter((room) => rentFloorFilter === 'ALL' || room.floorId === rentFloorFilter).map((room) => <option key={room.id} value={room.id}>Room {room.roomNumber}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="tenant-field">Due status
+                        <select value={rentDueFilter} onChange={(event) => setRentDueFilter(event.target.value as typeof rentDueFilter)}>
+                          <option value="ALL">All due statuses</option><option>Upcoming</option><option>Due Today</option><option>Overdue</option>
+                        </select>
+                      </label>
+                      <label className="tenant-field">Stay type
+                        <select value={rentStayTypeFilter} onChange={(event) => setRentStayTypeFilter(event.target.value as typeof rentStayTypeFilter)}>
+                          <option value="ALL">All stay types</option><option>Monthly</option><option>Daily</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="tenant-field">Payment method
+                        <select value={rentMethodFilter} onChange={(event) => setRentMethodFilter(event.target.value as typeof rentMethodFilter)}>
+                          <option value="ALL">All methods</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option>
+                        </select>
+                      </label>
+                      <label className="tenant-field">Sort by
+                        <select value={rentSort} onChange={(event) => setRentSort(event.target.value as typeof rentSort)}>
+                          <option>Highest pending</option><option>Due date</option><option>Tenant name</option><option>Recently paid</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="owner-inventory-filter-actions">
+                      <button type="button" onClick={() => { setRentStatusFilter('ALL'); setRentMonth('2026-12'); setRentFloorFilter('ALL'); setRentRoomFilter('ALL'); setRentDueFilter('ALL'); setRentStayTypeFilter('ALL'); setRentMethodFilter('ALL'); setRentSort('Highest pending'); }}>Clear All</button>
+                      <button type="button" onClick={() => setRentFilterOpen(false)}>Close</button>
+                      <button type="button" className="owner-inventory-apply" onClick={() => setRentFilterOpen(false)}>Apply Filters</button>
+                    </div>
+                  </div>
+                </ModalSheet>
+              </>
+            );
+          })()}
+          <div className="owner-rent-table-hidden overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E2E8F0] dark:border-[#374151] text-[#64748B] dark:text-[#9CA3AF]">
@@ -713,18 +917,37 @@ export const OwnerFinancePage: React.FC = () => {
       )}
 
       {/* Invoice Details Modal */}
-      <ModalSheet open={viewInvoice !== null} onClose={() => setViewInvoice(null)} title="Rent Invoice Details" subtitle={viewInvoice?.id}>
+      <ModalSheet open={viewInvoice !== null} onClose={() => setViewInvoice(null)} title={viewInvoiceMode === 'receipt' ? 'Demo Rent Receipt' : 'Rent Invoice Details'} subtitle={viewInvoice?.id}>
         {viewInvoice && (
           <div className="space-y-3 text-xs">
+            {viewInvoiceMode === 'receipt' && (
+              <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] font-semibold">
+                Demo receipt — no real payment was processed
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2 p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
               <div>Tenant: <span className="font-semibold">{viewInvoice.tenantName}</span></div>
               <div>Month: {viewInvoice.monthLabel}</div>
               <div>Monthly Rent: <span className="font-mono-num">{formatINR(viewInvoice.rentAmount)}</span></div>
               <div>Additional Charges: <span className="font-mono-num">{formatINR(viewInvoice.additionalCharges)}</span></div>
               <div>Paid: <span className="font-mono-num font-semibold">{formatINR(viewInvoice.paidAmount)}</span></div>
+              <div>Outstanding: <span className="font-mono-num font-semibold text-[#DC2626]">{formatINR(Math.max(0, viewInvoice.rentAmount + viewInvoice.additionalCharges - viewInvoice.paidAmount))}</span></div>
               <div>Due Date: <span className="font-mono-num">{viewInvoice.dueDate}</span></div>
               <div>Status: <StatusText status={viewInvoice.status} /></div>
               <div>Last Reminder: {viewInvoice.lastReminderAt || 'None sent'}</div>
+            </div>
+            <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
+              <strong className="block mb-2">Payment history</strong>
+              {rentPayments.filter((payment) => payment.invoiceId === viewInvoice.id && !payment.reversed).length === 0 ? (
+                <p className="text-[#64748B]">No payments recorded yet.</p>
+              ) : (
+                rentPayments.filter((payment) => payment.invoiceId === viewInvoice.id && !payment.reversed).map((payment) => (
+                  <div key={payment.id} className="flex items-center justify-between border-t border-[#E2E8F0] py-2 first:border-t-0">
+                    <span>{payment.paidAt} · {payment.method}</span>
+                    <strong className="text-[#047857]">{formatINR(payment.amount)}</strong>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
@@ -741,7 +964,7 @@ export const OwnerFinancePage: React.FC = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const res = recordRentPayment(payInvoice.id, Number(payAmount) || 0, payMethod, payRef, payNotes);
+              const res = recordRentPayment(payInvoice.id, Number(payAmount) || 0, payMethod, payRef, payNotes, payDate);
               setBanner({ ok: res.ok, text: res.message });
               if (res.ok) setPayInvoice(null);
             }}
@@ -756,6 +979,8 @@ export const OwnerFinancePage: React.FC = () => {
               <input
                 type="number"
                 required
+                min="0.01"
+                max={Math.max(0, payInvoice.rentAmount + payInvoice.additionalCharges - payInvoice.paidAmount)}
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937] font-mono-num text-sm"
@@ -774,14 +999,21 @@ export const OwnerFinancePage: React.FC = () => {
                 ))}
               </select>
               <input
-                type="text"
+                type="date"
                 required
-                value={payRef}
-                onChange={(e) => setPayRef(e.target.value)}
-                placeholder="UPI / UTR Reference"
-                className="h-10 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937] font-mono-num"
+                value={payDate}
+                onChange={(e) => setPayDate(e.target.value)}
+                aria-label="Payment date"
+                className="h-10 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
               />
             </div>
+            <input
+              type="text"
+              value={payRef}
+              onChange={(e) => setPayRef(e.target.value)}
+              placeholder="Transaction reference — optional"
+              className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937] font-mono-num"
+            />
             <input
               type="text"
               value={payNotes}

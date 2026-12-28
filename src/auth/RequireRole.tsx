@@ -1,68 +1,48 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import type { UserRole } from '../types/pgfinder';
 import { useAuth } from './AuthContext';
-import { toDatabaseRole } from './roles';
-import { logAuthFailure } from './diagnostics';
+import type { UserRole } from '../types/pgfinder';
 
 export const RequireRole: React.FC<{
   role: UserRole;
   superAdminOnly?: boolean;
   children: React.ReactNode;
 }> = ({ role, superAdminOnly = false, children }) => {
-  const { account, error, loading, refreshAccount, session } = useAuth();
+  const { loading, profileLoading, profileLoadError, refreshProfile, user, assuranceLevel, role: databaseRole, profile } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  if (loading || (user && profileLoading)) {
+    return <div className="min-h-screen grid place-items-center text-sm text-[#64748B]">Loading account…</div>;
+  }
+  if (!user) return <Navigate to="/auth" replace state={{ from: location }} />;
+  if (profileLoadError) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-[#F7F9F8] dark:bg-[#0B1220]">
-        <p role="status" className="text-sm text-[#64748B] dark:text-[#9CA3AF]">
-          Checking your account…
-        </p>
-      </main>
+      <div className="min-h-screen grid place-items-center p-4 text-sm text-[#64748B]">
+        <div className="max-w-sm space-y-3 text-center">
+          <p>We couldn’t verify your account details. Access is blocked until they can be loaded.</p>
+          <button type="button" onClick={() => void refreshProfile()} className="rounded-lg bg-[#047857] px-4 py-2 font-semibold text-white">
+            Retry
+          </button>
+        </div>
+      </div>
     );
   }
-
-  if (error) {
-    return (
-      <main className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#F7F9F8] px-5 dark:bg-[#0B1220]">
-        <p role="alert" className="text-sm text-[#DC2626]">{error}</p>
-        <button
-          type="button"
-          onClick={() => void refreshAccount()}
-          className="rounded-lg bg-[#047857] px-4 py-2 text-sm font-semibold text-white"
-        >
-          Retry
-        </button>
-      </main>
-    );
+  if (!profile || profile.registration_status !== 'COMPLETED') {
+    return <Navigate to="/auth" replace state={{ registrationResume: true }} />;
   }
-
-  if (!session) {
-    return <Navigate to="/auth" replace state={{ from: location }} />;
+  if (profile.account_status !== 'ACTIVE') {
+    return <Navigate to="/auth" replace state={{ accountDenied: true }} />;
   }
-
-  if (!account?.email_confirmed || account.registration_status !== 'COMPLETED' || !account.role) {
-    return <Navigate to="/auth?mode=register" replace state={{ from: location }} />;
+  if (superAdminOnly ? databaseRole !== 'SUPER_ADMIN' : databaseRole !== role) {
+    const target = databaseRole === 'PG_OWNER'
+      ? '/owner/dashboard'
+      : databaseRole === 'TENANT'
+        ? '/tenant/home'
+        : '/';
+    return <Navigate to={target} replace />;
   }
-
-  if (account.account_status !== 'ACTIVE') {
-    return <Navigate to="/auth?mode=restricted" replace state={{ from: location }} />;
+  if (superAdminOnly && assuranceLevel !== 'aal2') {
+    return <Navigate to="/auth" replace state={{ adminMfaRequired: true }} />;
   }
-
-  const expectedRole = toDatabaseRole(role);
-  if (account.role !== expectedRole) {
-    logAuthFailure('ROUTE_AUTHORIZATION', new Error('Authenticated role does not match route'));
-    return <Navigate to="/" replace />;
-  }
-
-  if (role === 'SUPER_ADMIN' && account.aal !== 'aal2') {
-    return <Navigate to="/auth?mode=admin-mfa" replace state={{ from: location }} />;
-  }
-
-  if (superAdminOnly && !account.is_super_admin) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
   return <>{children}</>;
 };

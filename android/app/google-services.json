@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "370161570386",
+    "project_id": "pgbuddy-33399",
+    "storage_bucket": "pgbuddy-33399.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:370161570386:android:545e7410690ef1093a858b",
+        "android_client_info": {
+          "package_name": "com.pgbuddy.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "370161570386-59bceds70glq54kucfac6oh2rmudco8d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBC3OnMT6lQQ3nYgW4XcajMq5J-sl07kfI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "370161570386-59bceds70glq54kucfac6oh2rmudco8d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

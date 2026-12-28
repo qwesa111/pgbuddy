@@ -1,0 +1,157 @@
+.tenant-app-my-pg .tenant-content { max-width: none; padding: 0; }
+.tenant-my-pg-page { min-height: 100%; }
+.tenant-my-pg-header { padding-bottom: 40px; }
+.tenant-my-pg-content.on-page {
+  display: flex;
+  width: min(100%, 760px);
+  max-width: 760px;
+  flex-direction: column;
+  gap: 12px;
+  margin: -28px auto 0;
+  padding: 0 14px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.tenant-my-pg-content > * { min-width: 0; }
+.tenant-my-pg-overview-section { display: grid; gap: 8px; }
+.tenant-home-property-card.tenant-my-pg-overview {
+  grid-template-columns: minmax(100px, 30%) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 104px;
+  padding: 10px;
+}
+.tenant-my-pg-overview-image {
+  display: flex;
+  height: 82px;
+  align-items: center;
+  justify-content: center;
+  color: var(--home-green);
+  font-size: 11px;
+  text-align: center;
+}
+.tenant-my-pg-overview-image .tenant-home-image-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tenant-my-pg-overview-copy { border-left: 1px solid var(--tenant-border, #d1d5db); padding-left: 11px; }
+.tenant-my-pg-overview-copy h1 { margin: 2px 0 4px; font-size: 17px; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.tenant-my-pg-eyebrow { color: var(--home-green); font-size: 10px !important; font-weight: 750; letter-spacing: .08em; }
+.tenant-my-pg-overview-meta { display: flex; align-items: center; gap: 4px; color: var(--home-muted); font-size: 12px !important; line-height: 1.4; }
+.tenant-my-pg-active-status { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 8px; background: #d1fae5; color: #065f46; font-size: 11px; font-weight: 700; }
+.dark .tenant-my-pg-active-status { background: #064e3b; color: #a7f3d0; }
+.tenant-my-pg-no-stay { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 8px 10px; }
+.tenant-my-pg-no-stay > svg { color: var(--home-green); }
+.tenant-my-pg-no-stay h1 { font-size: 17px; font-weight: 750; }
+.tenant-my-pg-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--tenant-border);
+  border-radius: 14px;
+  background: var(--tenant-card);
+}
+.tenant-my-pg-tabs button {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tenant-muted);
+  font-size: 12px;
+  font-weight: 650;
+  animation: tenant-my-pg-tab-in 380ms calc(140ms + var(--my-pg-tab-delay, 0ms)) both;
+}
+.tenant-my-pg-tabs button.is-active { background: #e7f6ee; color: #087f23; }
+.dark .tenant-my-pg-tabs button.is-active { background: #133f2d; color: #75d99a; }
+.tenant-my-pg-tabs button svg { flex: 0 0 auto; }
+.tenant-my-pg-tab-panel[hidden] { display: none !important; }
+.tenant-my-pg-panel-content { display: grid; gap: 12px; }
+.tenant-my-pg-panel-content > .tenant-panel { min-width: 0; }
+.tenant-my-pg-stay-card, .tenant-my-pg-checkout-card { display: grid; gap: 12px; }
+.tenant-my-pg-stay-card .tenant-home-section-heading,
+.tenant-my-pg-checkout-card .tenant-home-section-heading { margin: 0; }
+.tenant-my-pg-stay-location { display: flex; align-items: flex-start; gap: 8px; color: var(--tenant-muted); font-size: 13px; }
+.tenant-my-pg-stay-location svg { flex: 0 0 auto; color: var(--tenant-action); }
+.tenant-my-pg-agreement-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--tenant-border); border-radius: 12px; background: var(--tenant-border); }
+.tenant-my-pg-agreement-grid > div { min-width: 0; padding: 10px; background: var(--tenant-card); }
+.tenant-my-pg-agreement-grid dt { color: var(--tenant-muted); font-size: 11px; }
+.tenant-my-pg-agreement-grid dd { margin-top: 4px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.tenant-my-pg-agreement-grid small { display: block; margin-top: 3px; font-size: 10px; line-height: 1.35; }
+.tenant-my-pg-data-note { color: var(--tenant-muted); font-size: 11px !important; line-height: 1.45; }
+.tenant-my-pg-checkout-card .tenant-home-section-heading > svg { flex: 0 0 auto; color: var(--tenant-action); }
+.tenant-my-pg-checkout-status { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--tenant-border); border-radius: 12px; }
+.tenant-my-pg-checkout-status > p { margin: 0; }
+.tenant-my-pg-checkout-form { width: 100%; max-width: none; }
+.tenant-my-pg-checkout-form button { width: 100%; }
+.tenant-my-pg-refresh { display: flex; justify-content: center; }
+.tenant-my-pg-refresh button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--tenant-border); border-radius: 10px; background: var(--tenant-card); color: var(--tenant-muted); font-size: 12px; font-weight: 600; }
+.tenant-my-pg-review { display: grid; gap: 14px; }
+.tenant-my-pg-review-heading { display: flex; align-items: center; gap: 10px; }
+.tenant-my-pg-review-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #fff7ed; color: #b45309; }
+.dark .tenant-my-pg-review-icon { background: #451a03; color: #fbbf24; }
+.tenant-my-pg-review-title { min-width: 0; flex: 1; }
+.tenant-my-pg-review-title h2 { margin: 0; font-size: 17px; font-weight: 750; }
+.tenant-my-pg-review-title p { margin-top: 3px; color: var(--tenant-muted); font-size: 11px !important; }
+.tenant-my-pg-verified { display: inline-flex; align-items: center; gap: 4px; color: #047857; font-size: 11px; font-weight: 650; }
+.dark .tenant-my-pg-verified { color: #6ee7b7; }
+.tenant-my-pg-overall-rating { display: flex; align-items: center; gap: 10px; }
+.tenant-my-pg-overall-rating > strong { color: #111827; font-size: 22px; font-weight: 800; }
+.dark .tenant-my-pg-overall-rating > strong { color: #f9fafb; }
+.tenant-my-pg-overall-rating > strong span { color: var(--tenant-muted); font-size: 14px; font-weight: 500; }
+.tenant-my-pg-stars { display: inline-flex; gap: 2px; color: #f59e0b; }
+.tenant-my-pg-star { position: relative; display: inline-grid; width: 24px; height: 24px; }
+.tenant-my-pg-star svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tenant-my-pg-star-outline { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.tenant-my-pg-star-fill { clip-path: inset(0 calc(100% - var(--star-fill, 0%)) 0 0); fill: currentColor; stroke: currentColor; stroke-width: 1.8; }
+.tenant-my-pg-review-title-text { margin: 0; font-size: 16px; font-weight: 700; }
+.tenant-my-pg-review-text { white-space: pre-wrap; line-height: 1.6; }
+.tenant-my-pg-review-date { color: var(--tenant-muted); font-size: 11px !important; }
+.tenant-my-pg-rating-breakdown { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--tenant-border); }
+.tenant-my-pg-rating-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 1.1fr) 38px; align-items: center; gap: 8px; font-size: 12px; }
+.tenant-my-pg-rating-row > span { overflow-wrap: anywhere; }
+.tenant-my-pg-rating-row > strong { text-align: right; font-size: 12px; }
+.tenant-my-pg-rating-track { height: 7px; overflow: hidden; border-radius: 999px; background: #e5e7eb; }
+.dark .tenant-my-pg-rating-track { background: #374151; }
+.tenant-my-pg-rating-track > span { display: block; height: 100%; border-radius: inherit; background: #f59e0b; }
+.tenant-my-pg-review-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.tenant-my-pg-review-photos button, .tenant-my-pg-review-photo-placeholder { display: grid; width: 74px; height: 74px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--tenant-border); border-radius: 10px; background: var(--tenant-card); }
+.tenant-my-pg-review-photos button { padding: 0; }
+.tenant-my-pg-review-photos img { width: 100%; height: 100%; object-fit: cover; }
+.tenant-my-pg-review-photo-placeholder { color: var(--tenant-muted); font-size: 10px; }
+.tenant-my-pg-owner-response { display: grid; gap: 6px; padding: 12px; border-left: 3px solid #10b981; border-radius: 0 10px 10px 0; background: #f0fdf4; }
+.dark .tenant-my-pg-owner-response { background: #052e1b; }
+.tenant-my-pg-owner-response h3 { font-size: 13px; font-weight: 750; }
+.tenant-my-pg-owner-response p { white-space: pre-wrap; line-height: 1.55; }
+.tenant-my-pg-owner-response small, .tenant-my-pg-response-note { color: var(--tenant-muted); font-size: 11px !important; }
+.tenant-my-pg-media-error { color: #b91c1c; font-size: 12px !important; }
+.dark .tenant-my-pg-media-error { color: #fca5a5; }
+.tenant-my-pg-review-actions { display: grid; gap: 8px; }
+.tenant-my-pg-review-actions > button { width: 100%; background: var(--tenant-action); color: #fff; font-weight: 700 !important; }
+.tenant-my-pg-review-actions > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tenant-my-pg-review-actions > div button { background: transparent; color: var(--tenant-text); font-weight: 650 !important; }
+.tenant-my-pg-review-actions > div button:last-child { border-color: #fecaca; color: #b91c1c; }
+.dark .tenant-my-pg-review-actions > div button:last-child { border-color: #7f1d1d; color: #fca5a5; }
+.tenant-my-pg-photo-viewer { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgb(0 0 0 / 88%); }
+.tenant-my-pg-photo-viewer img { max-width: min(100%, 1000px); max-height: 90dvh; object-fit: contain; }
+.tenant-my-pg-photo-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgb(255 255 255 / 35%) !important; background: #111827 !important; color: #fff !important; }
+@keyframes tenant-my-pg-tab-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (min-width: 768px) {
+  .tenant-my-pg-content.on-page { padding-right: 20px; padding-left: 20px; }
+  .tenant-home-property-card.tenant-my-pg-overview { grid-template-columns: 160px minmax(0, 1fr); }
+  .tenant-my-pg-overview-image { height: 96px; }
+  .tenant-my-pg-agreement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tenant-my-pg-review-actions { grid-template-columns: 1.3fr 1fr; }
+}
+@media (max-width: 360px) {
+  .tenant-my-pg-tabs { gap: 2px; padding: 3px; }
+  .tenant-my-pg-tabs button { gap: 3px; font-size: 11px; }
+  .tenant-my-pg-overview-copy h1 { font-size: 15px; }
+  .tenant-my-pg-agreement-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tenant-my-pg-tabs button { animation: none; }
+}

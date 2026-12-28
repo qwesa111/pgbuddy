@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Gift, ChevronRight, LogOut, ShieldCheck } from 'lucide-react';
 import { usePGFinder } from '../../context/PGFinderContext';
 import { StatusText, ThemeSwitch } from '../../components/ui/Primitives';
 import { useTenantLanguage } from '../../utils/tenantI18n';
+import { supabase } from '../../lib/supabase';
 
 export const TenantProfilePage: React.FC = () => {
   const { language, setLanguage } = useTenantLanguage();
@@ -26,6 +27,10 @@ export const TenantProfilePage: React.FC = () => {
 
   const [rentReminders, setRentReminders] = useState(true);
   const [eventAlerts, setEventAlerts] = useState(true);
+  const [pushEnabled, setPushEnabled] = useState(true);
+  const [transactionalEnabled, setTransactionalEnabled] = useState(true);
+  const [announcementsEnabled, setAnnouncementsEnabled] = useState(true);
+  const [promoEnabled, setPromoEnabled] = useState(false);
   const [subject, setSubject] = useState('');
   const [ticketSent, setTicketSent] = useState(false);
 
@@ -33,6 +38,54 @@ export const TenantProfilePage: React.FC = () => {
   const myLocationRequests = locationRequests.filter((l) => l.tenantId === currentUser?.id);
   const myTickets = supportTickets.filter((t) => t.userId === currentUser?.id);
   const savedPgs = properties.filter((p) => savedPropertyIds.includes(p.id));
+  const savePushPreferences = async (patch: {
+    pushEnabled?: boolean;
+    transactionalEnabled?: boolean;
+    announcementsEnabled?: boolean;
+    rentReminders?: boolean;
+    eventAlerts?: boolean;
+    promotionalEnabled?: boolean;
+  }) => {
+    const next = {
+      pushEnabled: patch.pushEnabled ?? pushEnabled,
+      transactionalEnabled: patch.transactionalEnabled ?? transactionalEnabled,
+      announcementsEnabled: patch.announcementsEnabled ?? announcementsEnabled,
+      rentReminders: patch.rentReminders ?? rentReminders,
+      eventAlerts: patch.eventAlerts ?? eventAlerts,
+      promotionalEnabled: patch.promotionalEnabled ?? promoEnabled,
+    };
+
+    useEffect(() => {
+      void supabase.from('notification_preferences')
+        .select('push_enabled,transactional_enabled,announcements_enabled,rent_reminders_enabled,startup_events_enabled,promotional_enabled')
+        .eq('user_id', currentUser?.id || '')
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          setPushEnabled(data.push_enabled);
+          setTransactionalEnabled(data.transactional_enabled);
+          setAnnouncementsEnabled(data.announcements_enabled);
+          setRentReminders(data.rent_reminders_enabled);
+          setEventAlerts(data.startup_events_enabled);
+          setPromoEnabled(data.promotional_enabled);
+        });
+    }, [currentUser?.id]);
+    setPushEnabled(next.pushEnabled);
+    setTransactionalEnabled(next.transactionalEnabled);
+    setAnnouncementsEnabled(next.announcementsEnabled);
+    setRentReminders(next.rentReminders);
+    setEventAlerts(next.eventAlerts);
+    setPromoEnabled(next.promotionalEnabled);
+    await supabase.rpc('notification_update_preferences_v1', {
+      p_push_enabled: next.pushEnabled,
+      p_in_app_enabled: true,
+      p_transactional_enabled: next.transactionalEnabled,
+      p_announcements_enabled: next.announcementsEnabled,
+      p_rent_reminders_enabled: next.rentReminders,
+      p_startup_events_enabled: next.eventAlerts,
+      p_promotional_enabled: next.promotionalEnabled,
+    });
+  };
   const savedEvts = events.filter((e) => savedEventIds.includes(e.id));
 
   return (
@@ -55,8 +108,8 @@ export const TenantProfilePage: React.FC = () => {
                 <Gift className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-sm font-semibold">Refer &amp; Save</div>
-                <div className="text-xs text-[#64748B] dark:text-[#9CA3AF]">Earn rent credits by referring genuine PGs.</div>
+                <div className="text-sm font-semibold">Refer &amp; Earn</div>
+                <div className="text-xs text-[#64748B] dark:text-[#9CA3AF]">Invite friends and grow your referral rewards.</div>
               </div>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-[#64748B]" />
@@ -152,6 +205,18 @@ export const TenantProfilePage: React.FC = () => {
             <ThemeSwitch />
           </div>
           <label className="flex items-center justify-between text-xs py-1.5 border-b border-[#E2E8F0] dark:border-[#374151]">
+            <span>Native push notifications</span>
+            <input type="checkbox" checked={pushEnabled} onChange={(e)=>void savePushPreferences({pushEnabled:e.target.checked})} className="accent-[#047857]" />
+          </label>
+          <label className="flex items-center justify-between text-xs py-1.5 border-b border-[#E2E8F0] dark:border-[#374151]">
+            <span>Transactional alerts</span>
+            <input type="checkbox" checked={transactionalEnabled} onChange={(e)=>void savePushPreferences({transactionalEnabled:e.target.checked})} className="accent-[#047857]" />
+          </label>
+          <label className="flex items-center justify-between text-xs py-1.5 border-b border-[#E2E8F0] dark:border-[#374151]">
+            <span>Announcements</span>
+            <input type="checkbox" checked={announcementsEnabled} onChange={(e)=>void savePushPreferences({announcementsEnabled:e.target.checked})} className="accent-[#047857]" />
+          </label>
+          <label className="flex items-center justify-between text-xs py-1.5 border-b border-[#E2E8F0] dark:border-[#374151]">
             <span>Import confirmed rent to personal expense tracker</span>
             <input
               type="checkbox"
@@ -165,7 +230,7 @@ export const TenantProfilePage: React.FC = () => {
             <input
               type="checkbox"
               checked={rentReminders}
-              onChange={(e) => setRentReminders(e.target.checked)}
+              onChange={(e) => void savePushPreferences({ rentReminders: e.target.checked })}
               className="accent-[#047857]"
             />
           </label>
@@ -174,9 +239,13 @@ export const TenantProfilePage: React.FC = () => {
             <input
               type="checkbox"
               checked={eventAlerts}
-              onChange={(e) => setEventAlerts(e.target.checked)}
+              onChange={(e) => void savePushPreferences({ eventAlerts: e.target.checked })}
               className="accent-[#047857]"
             />
+          </label>
+          <label className="flex items-center justify-between text-xs py-1.5">
+            <span>Promotional notifications (opt-in)</span>
+            <input type="checkbox" checked={promoEnabled} onChange={(e)=>void savePushPreferences({promotionalEnabled:e.target.checked})} className="accent-[#047857]" />
           </label>
           <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#1F2937]/60 text-xs text-[#64748B] dark:text-[#9CA3AF] flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-[#047857] dark:text-[#34D399] shrink-0 mt-0.5" />

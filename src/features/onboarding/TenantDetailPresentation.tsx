@@ -1,0 +1,36 @@
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, BedDouble, CalendarDays, CheckCircle2, Eye, FileBadge, History, Image, Info, Mail, Phone, ShieldCheck, UserRound, Users, Wallet, Percent } from 'lucide-react';
+import { documentTypes, inr, MediaItem, OnboardingDetail, Terms } from './onboardingApi';
+import { useTenantDetailBack } from './tenantDetailNavigation';
+import './tenantDetails.css';
+export const detailLabel=(value:string)=>value.replaceAll('_',' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+export const mediaTitle=(media:MediaItem)=>media.category==='PHOTO'?'Tenant photograph':documentTypes[media.documentType as keyof typeof documentTypes]||'Government ID';
+const displayDate=(value:string)=>{const date=new Date(/^\d{4}-\d{2}-\d{2}$/.test(value)?`${value}T00:00:00+05:30`:value);return Number.isNaN(date.getTime())?'Not available':date.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'});};
+function DetailRent({terms}:{terms:Terms}) {
+ const fields=[
+  [BedDouble,'Room & Bed',`${terms.floorName} · ${terms.roomNumber} · ${terms.bedLabel}`],
+  [Users,'Sharing Type',terms.sharingName],[CalendarDays,'Joining Date',displayDate(terms.joiningDate)],
+  [CalendarDays,'Stay Type',`${detailLabel(terms.stayType)}${terms.days?` · ${terms.days} days`:''}`],
+  [Wallet,`Original rent (${terms.pricingSource.toLowerCase()})`,inr(terms.baseRent)],
+  [Percent,'Discount',`${inr(terms.discount)} (${terms.discountPercent}%)`],
+  [Wallet,`Final ${terms.stayType==='DAILY'?'daily':'monthly'} rent`,inr(terms.agreedRent)],
+  ...(terms.stayType==='DAILY'?[[Wallet,'Total agreed stay rent',inr(terms.totalRent)],[CalendarDays,'Planned checkout',terms.plannedCheckout?displayDate(terms.plannedCheckout):'Not configured']]:[]),
+  [ShieldCheck,'Security deposit (not a payment)',inr(terms.deposit)],
+ ] as const;
+ return <dl className="on-summary">{fields.map(([Icon,title,value])=>{const FieldIcon=Icon as typeof Wallet;return <div key={String(title)} className={String(title).startsWith('Final ')?'on-final-rent':''}><dt><FieldIcon size={14}/>{String(title)}</dt><dd>{String(value)}</dd></div>;})}</dl>;
+}
+function MediaRow({media,id}:{media:MediaItem;id:string}) {
+ const location=useLocation();const navigate=useNavigate();
+ return <div className="td-media-row"><span className="td-file-icon">{media.category==='PHOTO'?<Image size={25}/>:<FileBadge size={25}/>}</span><div><strong>{mediaTitle(media)}</strong><small>{media.status==='VERIFIED'?'Uploaded (not government-verified)':detailLabel(media.status)}</small></div><button className="td-secure" onClick={()=>navigate(`/owner/tenants/${id}/documents/${media.id}`,{state:{detailState:location.state,detailScroll:document.querySelector('.owner-main-scroll')?.scrollTop||0}})}><Eye size={15}/>Secure View</button></div>;
+}
+export function TenantDetailOverview({detail,terms}:{detail:OnboardingDetail;terms:Terms|null}) {
+ const back=useTenantDetailBack();const location=useLocation();
+ useEffect(()=>{const position=(location.state as {restoreDetailScroll?:number}|null)?.restoreDetailScroll;if(typeof position==='number'){const frame=requestAnimationFrame(()=>document.querySelector('.owner-main-scroll')?.scrollTo(0,position));return()=>cancelAnimationFrame(frame);}},[location.key]);
+ return <><button className="td-back" onClick={back}><ArrowLeft size={17}/>Back</button><header className="td-profile"><span className="td-avatar">{detail.full_name.trim().split(/\s+/).map(s=>s[0]).join('').slice(0,2).toUpperCase()||'PG'}</span><div><h1>{detail.full_name}</h1><p>{detail.propertyName}</p><div className="td-badges"><span><CheckCircle2 size={12}/>{detailLabel(detail.status)}</span>{detail.stay&&<span>{detailLabel(detail.stay.status)}</span>}</div></div></header><div className="td-columns"><section className="td-card"><h2><UserRound size={18}/>Overview</h2><div className="td-overview"><dl>{[[Mail,'Email',detail.email],[Phone,'Mobile',detail.mobile],[CalendarDays,'Joining date',displayDate(detail.joining_date)],[ShieldCheck,'Stay status',detail.stay?.status?detailLabel(detail.stay.status):'No active stay'],[ShieldCheck,'Account association',detail.user_id?'Associated':'Not yet claimed']].map(([Icon,title,value])=>{const FieldIcon=Icon as typeof Mail;return <div key={String(title)}><dt><FieldIcon size={14}/>{String(title)}</dt><dd>{String(value||'Not available')}</dd></div>;})}{detail.alternate_mobile&&<div><dt><Phone size={14}/>Alternate mobile</dt><dd>{detail.alternate_mobile}</dd></div>}</dl><div className="td-photos">{detail.media.filter(m=>m.category==='PHOTO').map(media=><MediaRow key={media.id} media={media} id={detail.id}/>)}{!detail.media.some(m=>m.category==='PHOTO')&&<p><Image size={22}/>No retained tenant photograph.</p>}</div></div></section><section className="td-card td-rent"><h2><BedDouble size={18}/>Room &amp; Rent Details</h2>{terms?<DetailRent terms={terms}/>:<p className="td-pad">Accommodation is not configured.</p>}<p className="td-info"><Info size={16}/>No rent or security deposit payment is recorded by onboarding.</p></section></div><section className="td-card"><h2><FileBadge size={18}/>Government ID Documents</h2><div className="td-documents">{detail.media.filter(m=>m.category==='DOCUMENT').map(media=><MediaRow key={media.id} media={media} id={detail.id}/>)}{!detail.media.some(m=>m.category==='DOCUMENT')&&<p>No retained document is available.</p>}</div></section></>;
+}
+export function TenantDetailHistory({detail}:{detail:OnboardingDetail}) {
+ const [expanded,setExpanded]=useState(false);const events=detail.history.map((event,index)=>({...event,index})).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.index-a.index);const visible=expanded?events:events.slice(0,5);
+ return <section className="td-card td-history"><h2><History size={18}/>History<span>{detail.source} · {events.length} events</span></h2><ol>{visible.map((event,index)=><li key={event.index} style={{animationDelay:`${Math.min(index,4)*25}ms`}} className={/REJECT|FAIL|BLOCK/.test(event.event)?'is-error':/PENDING|PROPOSE/.test(event.event)?'is-pending':/APPROV|COMPLET|ALLOCAT|ACCEPT/.test(event.event)?'is-success':''}><span className="td-marker">{/MEDIA/.test(event.event)?<Eye size={12}/>:<CheckCircle2 size={12}/>}</span><div><strong>{detailLabel(event.event)}</strong><time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</time></div></li>)}</ol>{!events.length&&<p className="td-pad">No history events available.</p>}{events.length>5&&<button onClick={()=>setExpanded(!expanded)} aria-expanded={expanded}>{expanded?'Show Less':`Show All ${events.length} Events`}</button>}</section>;
+}
+export function TenantDetailSkeleton(){return <div className="td-page" role="status" aria-label="Loading tenant details"><div className="td-skeleton td-header-skeleton"/><div className="td-columns"><div className="td-skeleton"/><div className="td-skeleton"/></div><div className="td-skeleton"/><div className="td-skeleton"/></div>;}

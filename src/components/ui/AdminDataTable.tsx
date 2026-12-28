@@ -28,6 +28,22 @@ export interface TableFilterDef {
   options: { label: string; value: string }[];
 }
 
+export interface AdminDataTableRemoteState {
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  search: string;
+  sortKey: string;
+  sortDir: 'asc' | 'desc';
+  loading?: boolean;
+  onSearchChange: (value: string) => void;
+  onSortChange: (key: string, direction: 'asc' | 'desc') => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+  onRefresh: () => void;
+  onExport: () => void;
+}
+
 interface AdminDataTableProps<T> {
   data: T[];
   columns: TableColumn<T>[];
@@ -44,6 +60,7 @@ interface AdminDataTableProps<T> {
   headerRight?: React.ReactNode;
   defaultPageSize?: 10 | 25 | 50 | 100;
   onRowClick?: (row: T) => void;
+  remote?: AdminDataTableRemoteState;
 }
 
 export function AdminDataTable<T>({
@@ -62,6 +79,7 @@ export function AdminDataTable<T>({
   headerRight,
   defaultPageSize = 10,
   onRowClick,
+  remote,
 }: AdminDataTableProps<T>) {
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<string>('');
@@ -70,68 +88,93 @@ export function AdminDataTable<T>({
   const [pageSize, setPageSize] = useState<number>(defaultPageSize);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const activeSearch = remote?.search ?? search;
+  const activeSortKey = remote?.sortKey ?? sortKey;
+  const activeSortDir = remote?.sortDir ?? sortDir;
+  const activePage = remote?.page ?? page;
+  const activePageSize = remote?.pageSize ?? pageSize;
+  const tableLoading = isRefreshing || Boolean(remote?.loading);
 
   const activeFilterCount = useMemo(
     () =>
       Object.values(filterValues).filter((v) => v && v !== 'ALL').length +
-      (search.trim() ? 1 : 0),
-    [filterValues, search]
+      (activeSearch.trim() ? 1 : 0),
+    [filterValues, activeSearch]
   );
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    if (remote) return data;
+    const q = activeSearch.trim().toLowerCase();
     if (!q) return data;
     return data.filter((row) => {
       if (searchExtractor) return searchExtractor(row).toLowerCase().includes(q);
       return JSON.stringify(row).toLowerCase().includes(q);
     });
-  }, [data, search, searchExtractor]);
+  }, [data, activeSearch, searchExtractor, remote]);
 
   const sorted = useMemo(() => {
-    if (!sortKey) return filtered;
-    const col = columns.find((c) => c.key === sortKey);
+    if (remote || !activeSortKey) return filtered;
+    const col = columns.find((c) => c.key === activeSortKey);
     if (!col?.sortValue) return filtered;
     const copy = [...filtered];
     copy.sort((a, b) => {
       const va = col.sortValue!(a);
       const vb = col.sortValue!(b);
       if (typeof va === 'number' && typeof vb === 'number') {
-        return sortDir === 'asc' ? va - vb : vb - va;
+        return activeSortDir === 'asc' ? va - vb : vb - va;
       }
-      return sortDir === 'asc'
+      return activeSortDir === 'asc'
         ? String(va).localeCompare(String(vb))
         : String(vb).localeCompare(String(va));
     });
     return copy;
-  }, [filtered, sortKey, sortDir, columns]);
+  }, [filtered, activeSortKey, activeSortDir, columns, remote]);
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * pageSize;
-  const paged = sorted.slice(startIdx, startIdx + pageSize);
+  const totalCount = remote?.totalCount ?? sorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / activePageSize));
+  const safePage = Math.min(activePage, totalPages);
+  const startIdx = (safePage - 1) * activePageSize;
+  const paged = remote ? sorted : sorted.slice(startIdx, startIdx + activePageSize);
 
   const handleSort = (key: string) => {
-    if (sortKey === key) {
+    if (remote) {
+      const direction = remote.sortKey === key && remote.sortDir === 'asc' ? 'desc' : 'asc';
+      remote.onSortChange(key, direction);
+      remote.onPageChange(1);
+    } else if (sortKey === key) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortKey(key);
       setSortDir('asc');
+      setPage(1);
     }
-    setPage(1);
   };
 
   const handleClearAll = () => {
     setSearch('');
-    setPage(1);
+    if (remote) {
+      remote.onSearchChange('');
+      remote.onPageChange(1);
+    } else {
+      setPage(1);
+    }
     onClearFilters?.();
   };
 
   const handleRefresh = () => {
+    if (remote) {
+      remote.onRefresh();
+      return;
+    }
     setIsRefreshing(true);
     window.setTimeout(() => setIsRefreshing(false), 260);
   };
 
   const handleExportCsv = () => {
+    if (remote) {
+      remote.onExport();
+      return;
+    }
     const exportCols = columns.filter((c) => c.key !== 'actions');
     const headers = exportCols.map((c) => `"${c.label.replace(/"/g, '""')}"`).join(',');
     const rows = sorted.map((row) =>
@@ -161,21 +204,31 @@ export function AdminDataTable<T>({
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              value={search}
+              value={activeSearch}
               onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
+                if (remote) {
+                  remote.onSearchChange(e.target.value);
+                  remote.onPageChange(1);
+                } else {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }
               }}
               placeholder={searchPlaceholder}
               className="w-full h-9 pl-9 pr-8 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937] text-xs"
             />
-            {search && (
+            {activeSearch && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => {
                   setSearch('');
-                  setPage(1);
+                  if (remote) {
+                    remote.onSearchChange('');
+                    remote.onPageChange(1);
+                  } else {
+                    setPage(1);
+                  }
                 }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
               >
@@ -207,7 +260,7 @@ export function AdminDataTable<T>({
               title="Refresh table"
               className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${tableLoading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
 
@@ -291,8 +344,8 @@ export function AdminDataTable<T>({
           </thead>
 
           <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#374151]">
-            {isRefreshing ? (
-              Array.from({ length: Math.min(5, pageSize) }).map((_, i) => (
+            {tableLoading ? (
+              Array.from({ length: Math.min(5, activePageSize) }).map((_, i) => (
                 <tr key={`skel-${i}`}>
                   <td colSpan={columns.length} className="px-3 py-3">
                     <div className="h-4 rounded bg-slate-200/70 dark:bg-slate-700/60 animate-pulse" />
@@ -351,14 +404,20 @@ export function AdminDataTable<T>({
       <div className="px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-[#374151] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#9CA3AF]">
         <div className="flex items-center gap-2 font-mono-num">
           <span>
-            Showing {sorted.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + pageSize, sorted.length)} of{' '}
-            {sorted.length}
+            Showing {totalCount === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + activePageSize, totalCount)} of{' '}
+            {totalCount}
           </span>
           <select
-            value={pageSize}
+            value={activePageSize}
             onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setPage(1);
+              const nextPageSize = Number(e.target.value);
+              if (remote) {
+                remote.onPageSizeChange(nextPageSize);
+                remote.onPageChange(1);
+              } else {
+                setPageSize(nextPageSize);
+                setPage(1);
+              }
             }}
             aria-label="Rows per page"
             className="h-7 px-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#1F2937] text-[#111827] dark:text-[#F9FAFB]"
@@ -375,7 +434,10 @@ export function AdminDataTable<T>({
           <button
             type="button"
             disabled={safePage <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={() => {
+              if (remote) remote.onPageChange(Math.max(1, safePage - 1));
+              else setPage((p) => Math.max(1, p - 1));
+            }}
             className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-[#374151] disabled:opacity-40 inline-flex items-center gap-1 text-[#111827] dark:text-[#F9FAFB]"
           >
             <ChevronLeft className="w-3.5 h-3.5" /> Prev
@@ -386,7 +448,10 @@ export function AdminDataTable<T>({
           <button
             type="button"
             disabled={safePage >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() => {
+              if (remote) remote.onPageChange(Math.min(totalPages, safePage + 1));
+              else setPage((p) => Math.min(totalPages, p + 1));
+            }}
             className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-[#374151] disabled:opacity-40 inline-flex items-center gap-1 text-[#111827] dark:text-[#F9FAFB]"
           >
             Next <ChevronRight className="w-3.5 h-3.5" />

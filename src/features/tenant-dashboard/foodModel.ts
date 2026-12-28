@@ -1,0 +1,4 @@
+import type {Meal} from './tenantDashboardApi';
+export function indiaClock(now:Date=new Date()){const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;return {date,time:parts,weekday};}
+export function resolveMeal(menu:Meal[],mode:string,day:number,meal:string){const source=mode==='SAME_DAILY'?1:mode==='WEEKDAY_WEEKEND'?(day<=5?1:6):day;return menu.find(m=>m.day_of_week===source&&m.meal_type===meal);}
+export function servingNow(meal:Meal|undefined,selectedDay:number,now:Date=new Date()){const clock=indiaClock(now);return !!meal?.is_available&&selectedDay===clock.weekday&&!!meal.start_time&&!!meal.end_time&&clock.time>=meal.start_time.slice(0,5)&&clock.time<meal.end_time.slice(0,5);}

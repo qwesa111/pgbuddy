@@ -61,6 +61,22 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+.property-map-marker {
+  display: grid;
+  place-items: center;
+  border: 3px solid #ffffff;
+  border-radius: 9999px;
+  background: #047857;
+  box-shadow: 0 1px 5px #0f172a66;
+}
+
+.property-map-marker span {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ffffff;
+}
+
 @keyframes sheetUp {
   from {
     transform: translateY(100%);
@@ -1413,6 +1429,133 @@
 .owner-inventory-status-available{background:#DBEAFE;color:#2563EB}
 .owner-inventory-status-reserved{background:#FEF3C7;color:#B45309}
 .owner-inventory-status-maintenance{background:#FEE2E2;color:#DC2626}
+.owner-inventory-status-selected{outline:2px solid currentColor;outline-offset:-2px}
+.owner-inventory-search-tools{display:flex;flex-direction:column;gap:8px}
+.owner-inventory-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.owner-inventory-search{height:48px;border:1px solid var(--pg-border);border-radius:10px;background:var(--pg-surface);display:flex;align-items:center;gap:8px;padding:0 10px}
+.owner-inventory-search>svg{width:18px;height:18px;color:var(--pg-text-secondary)}
+.owner-inventory-search input{flex:1;min-width:0!important;height:46px!important;border:0!important;background:transparent!important;padding:0!important}
+.owner-inventory-search button{width:44px;height:44px;display:grid;place-items:center;color:var(--pg-text-secondary)}
+.owner-inventory-search button svg{width:16px}
+.owner-inventory-filter-button{position:relative;height:48px;border:1px solid var(--pg-border);border-radius:10px;background:var(--pg-surface);display:flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;font-weight:700;color:#047857}
+.owner-inventory-filter-button svg{width:18px;height:18px}
+.owner-inventory-filter-button b{position:absolute;right:-5px;top:-6px;width:20px;height:20px;border-radius:50%;background:#047857;color:white;display:grid;place-items:center;font-size:10px}
+.owner-inventory-active-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.owner-inventory-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}
+.owner-inventory-chips button{min-height:32px;border-radius:16px;background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;padding:5px 8px;display:flex;align-items:center;gap:4px;font-size:11px}
+.owner-inventory-chips button svg{width:12px;height:12px}
+.owner-inventory-results-count{font-size:12px;color:var(--pg-text-secondary)}
+.owner-inventory-clear{min-height:44px;color:#DC2626;font-weight:700;font-size:12px}
+.owner-inventory-filtered-floor{border:1px solid var(--pg-border);border-radius:12px;background:var(--pg-surface);padding:10px}
+.owner-inventory-filtered-floors{display:flex;flex-direction:column;gap:10px}
+.owner-inventory-filtered-floor>h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-bottom:8px}
+.owner-inventory-filtered-floor>h3 svg{width:18px;color:#047857}
+.owner-floor-bed-match{outline:2px solid #2563EB;outline-offset:-2px}
+.owner-inventory-filter-actions{display:grid;grid-template-columns:auto auto 1fr;gap:8px;border-top:1px solid var(--pg-border);padding-top:10px}
+.owner-inventory-filter-actions button{min-height:44px;border:1px solid var(--pg-border);border-radius:9px;padding:0 12px;font-weight:700}
+.owner-inventory-filter-actions .owner-inventory-apply{border-color:#047857;background:#047857;color:white}
+.owner-inventory-filtered-active .owner-floor-section-heading,
+.owner-inventory-filtered-active .owner-floor-card-list,
+.owner-inventory-filtered-active .owner-old-inventory-layout,
+.owner-inventory-filtered-active .owner-old-floor-layout{display:none}
+.owner-rent-table-hidden{display:none}
+.owner-rent-period-row{display:flex;align-items:end;justify-content:space-between;gap:8px}
+.owner-rent-period-row label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
+.owner-rent-period-row input{height:44px;border:1px solid var(--pg-border);border-radius:9px;background:var(--pg-surface);padding:0 10px}
+.owner-rent-period-row button{height:44px;border:1px solid var(--pg-border);border-radius:9px;padding:0 10px;display:flex;align-items:center;gap:6px;font-weight:700;color:#047857}
+.owner-rent-period-row button svg{width:17px}
+.owner-rent-financial-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-radius:12px;background:#047857;color:white;padding:14px}
+.owner-rent-financial-summary>div{display:flex;flex-direction:column;min-width:0}
+.owner-rent-financial-summary span{font-size:11px;opacity:.85}
+.owner-rent-financial-summary strong{font-size:20px;line-height:1.2;margin-top:4px}
+.owner-rent-progress{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.25);padding-top:8px}
+.owner-rent-progress progress{width:100%;height:7px;accent-color:white}
+.owner-rent-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.owner-rent-status-card{min-height:76px;border:1px solid transparent;border-radius:12px;display:grid;grid-template-columns:36px 1fr;grid-template-rows:1fr auto;padding:10px 12px;text-align:left}
+.owner-rent-status-card svg{width:22px;height:22px;grid-row:1/3;align-self:center}
+.owner-rent-status-card strong{font-size:22px;justify-self:end}
+.owner-rent-status-card span{justify-self:end;font-size:12px;font-weight:700}
+.owner-rent-status-card.selected{outline:2px solid currentColor;outline-offset:-2px}
+.owner-rent-search-row label{height:48px;border:1px solid var(--pg-border);border-radius:10px;background:var(--pg-surface);display:flex;align-items:center;gap:8px;padding:0 10px}
+.owner-rent-search-row label>svg{width:18px;color:var(--pg-text-secondary)}
+.owner-rent-search-row input{flex:1;min-width:0!important;height:46px!important;border:0!important;padding:0!important;background:transparent!important}
+.owner-rent-search-row button{width:44px;height:44px;display:grid;place-items:center}
+.owner-rent-search-row button svg{width:16px}
+.owner-rent-active-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--pg-text-secondary)}
+.owner-rent-active-row button{min-height:44px;color:#DC2626;font-weight:700}
+.owner-rent-card-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.owner-rent-card{background:#FFFFFF;border:1px solid #E2E8F0;border-top-width:4px;border-radius:12px;padding:12px;min-width:0}
+.dark .owner-rent-card{background:#111827;border-color:#374151}
+.owner-rent-card-paid{border-top-color:#047857}
+.owner-rent-card-unpaid{border-top-color:#DC2626}
+.owner-rent-card-partial{border-top-color:#B45309}
+.owner-rent-card-paid .owner-rent-financials{background:#ECFDF5;border-radius:8px;padding:10px}
+.owner-rent-card-unpaid .owner-rent-financials{background:#FEF2F2;border-radius:8px;padding:10px}
+.owner-rent-card-partial .owner-rent-financials{background:#FFFBEB;border-radius:8px;padding:10px}
+.dark .owner-rent-card-paid .owner-rent-financials{background:#064E3B}
+.dark .owner-rent-card-unpaid .owner-rent-financials{background:#450A0A}
+.dark .owner-rent-card-partial .owner-rent-financials{background:#451A03}
+.owner-rent-card header{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}
+.owner-rent-avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#047857;color:white;font-weight:800}
+.owner-rent-tenant{display:flex;flex-direction:column;min-width:0}
+.owner-rent-tenant strong{font-size:14px}.owner-rent-tenant span,.owner-rent-tenant small{font-size:11px;color:var(--pg-text-secondary)}
+.owner-rent-badges{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.owner-rent-badges span{min-height:28px;border-radius:14px;padding:5px 8px;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:800}
+.owner-rent-badges svg{width:14px;height:14px}
+.owner-rent-badges .paid{color:#047857}.owner-rent-badges .partial{color:#B45309}.owner-rent-badges .unpaid{color:#DC2626}.owner-rent-badges .overdue{background:#FFF1F2;color:#9F1239;border:1px solid #FDA4AF}
+.owner-rent-financials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;border-top:1px solid rgba(100,116,139,.18);padding-top:10px}
+.owner-rent-financials div{display:flex;flex-direction:column}.owner-rent-financials span{font-size:11px;color:var(--pg-text-secondary)}.owner-rent-financials strong{font-size:14px}.owner-rent-financials .paid{color:#047857}.owner-rent-financials .pending{color:#DC2626}
+.owner-rent-card-progress{display:flex;align-items:center;gap:8px;margin-top:8px}.owner-rent-card-progress progress{flex:1;height:7px;accent-color:#F59E0B}.owner-rent-card-progress span{font-size:11px;color:#92400E}
+.owner-rent-dates{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:11px;color:var(--pg-text-secondary)}
+.owner-rent-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.owner-rent-actions button{height:44px;border:1px solid var(--pg-border);border-radius:9px;font-weight:700}.owner-rent-actions .collect{background:#047857;border-color:#047857;color:white}
+@media(min-width:768px){
+  .owner-rent-financial-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .owner-rent-status-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .owner-rent-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .owner-rent-card header{grid-template-columns:44px minmax(0,1fr) auto}
+  .owner-rent-badges{grid-column:3;justify-content:flex-end}
+}
+@media(min-width:1200px){.owner-rent-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.auth-demo-page{min-height:100vh;background:#F7F9F8;color:#111827;display:flex;flex-direction:column}
+.dark .auth-demo-page{background:#0B1220;color:#F9FAFB}
+.auth-demo-header{height:60px;padding:0 16px;border-bottom:1px solid #E2E8F0;background:#006B3D;color:white;display:flex;align-items:center;justify-content:space-between}
+.auth-demo-header button{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700}
+.auth-demo-header button svg{width:18px}
+.auth-demo-card{width:min(calc(100% - 24px),460px);margin:auto;border:1px solid #E2E8F0;border-radius:12px;background:white;padding:20px}
+.dark .auth-demo-card{border-color:#374151;background:#111827}
+.auth-demo-register{width:min(calc(100% - 24px),720px)}
+.auth-demo-title{text-align:center;margin-bottom:16px}
+.auth-demo-title>svg{width:32px;height:32px;margin:0 auto 8px;color:#047857}
+.auth-demo-logo{width:44px;height:44px;margin:0 auto 8px;border-radius:10px;background:#047857;color:white;display:grid;place-items:center;font-weight:800}
+.auth-demo-title h1{font-size:22px;font-weight:800}.auth-demo-title p{margin-top:4px;font-size:13px;color:#64748B}
+.auth-demo-form{display:flex;flex-direction:column;gap:12px}
+.auth-demo-form>label,.auth-demo-grid label,.auth-demo-filter label{position:relative;display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
+.auth-demo-form input:not([type=checkbox]),.auth-demo-form select{width:100%;height:48px;border:1px solid #E2E8F0;border-radius:9px;background:white;padding:0 12px;color:#111827}
+.dark .auth-demo-form input:not([type=checkbox]),.dark .auth-demo-form select{border-color:#374151;background:#1F2937;color:#F9FAFB}
+.auth-demo-form input:disabled{background:#F1F5F9!important;color:#94A3B8}
+.auth-password-toggle{position:absolute!important;right:4px;bottom:2px;width:44px;height:44px;display:grid;place-items:center;color:#64748B}
+.auth-password-toggle svg{width:18px}
+.auth-demo-primary{height:48px;border-radius:9px;background:#047857;color:white;font-weight:800}
+.auth-demo-primary:hover{background:#065F46}
+.auth-demo-secondary{height:44px;border:1px solid #047857;border-radius:9px;color:#047857;font-weight:800}
+.auth-demo-forgot{align-self:flex-end;min-height:44px;color:#047857;font-size:13px;font-weight:700}
+.auth-demo-switch{text-align:center;font-size:13px;color:#64748B}.auth-demo-switch button{color:#047857;font-weight:800;min-height:44px}
+.auth-account-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.auth-login-types{grid-template-columns:repeat(3,minmax(0,1fr))}
+.auth-account-types button{min-height:68px;border:1px solid #E2E8F0;border-radius:10px;padding:8px;display:flex;align-items:center;gap:8px;text-align:left}
+.auth-account-types button.selected{border-color:#047857;background:#ECFDF5}
+.dark .auth-account-types button{border-color:#374151}.dark .auth-account-types button.selected{background:#064E3B}
+.auth-account-types button>span{width:40px;height:40px;border-radius:10px;display:grid;place-items:center}
+.auth-account-types button>span svg{width:20px}.auth-account-types button>span.tenant{background:#DBEAFE;color:#2563EB}.auth-account-types button>span.owner{background:#D1FAE5;color:#047857}
+.auth-account-types button>div{flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px}.auth-account-types button>div svg{width:18px;color:#047857}
+.auth-demo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.auth-demo-grid .auth-demo-span{grid-column:1/-1}
+.auth-mobile{height:48px;border:1px solid #E2E8F0;border-radius:9px;display:flex;align-items:center;overflow:hidden}.auth-mobile span{height:48px;padding:0 10px;border-right:1px solid #E2E8F0;display:flex;align-items:center;white-space:nowrap}.auth-mobile input{border:0!important;border-radius:0!important}
+.auth-demo-otp{border:1px solid #E2E8F0;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}.auth-demo-otp p{font-size:11px;color:#64748B}.auth-demo-otp input{text-align:center;font-size:20px!important;letter-spacing:.28em}.auth-demo-otp>div{display:flex;gap:6px;flex-wrap:wrap}.auth-demo-otp button{min-height:44px;padding:0 10px;border:1px solid #E2E8F0;border-radius:8px;font-size:12px;font-weight:700}
+.auth-demo-verified{min-height:44px;border-radius:9px;background:#D1FAE5;color:#047857;display:flex;align-items:center;gap:8px;padding:0 10px;font-weight:800}.auth-demo-verified svg{width:18px}.auth-demo-verified button{margin-left:auto;font-size:12px;min-height:44px}
+.auth-demo-consent{flex-direction:row!important;align-items:center!important;min-height:44px}.auth-demo-consent input{width:18px!important;height:18px!important}
+.auth-demo-error,.auth-demo-success{border-radius:9px;padding:10px;font-size:12px;font-weight:700}.auth-demo-error{background:#FEE2E2;color:#DC2626}.auth-demo-success{background:#D1FAE5;color:#047857}
+@media(max-width:479px){.auth-demo-page{justify-content:flex-start}.auth-demo-header{padding:0 12px}.auth-demo-card{margin:12px auto;width:calc(100% - 24px);padding:14px}.auth-demo-register{margin-top:12px}.auth-demo-grid{grid-template-columns:1fr}.auth-demo-grid .auth-demo-span{grid-column:auto}.auth-login-types{grid-template-columns:1fr}.auth-account-types button{min-height:64px}}
 .owner-floor-section-heading,.owner-floor-room-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .owner-floor-section-heading h2,.owner-floor-room-heading h2{font-size:17px;font-weight:700}
 .owner-floor-section-heading button,.owner-floor-room-heading button{height:44px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;background:#047857;color:white;padding:0 12px;font-size:13px;font-weight:700}
@@ -1500,6 +1643,74 @@
 }
 @keyframes pgShimmer {
   100% { transform: translateX(100%); }
+}
+
+.auth-wordmark {
+  text-shadow: 0 1px 6px rgba(17, 24, 39, 0.06);
+  animation: authWordmarkIn 520ms cubic-bezier(.22,.61,.36,1) both;
+}
+.auth-enter {
+  animation: authPageEnter 320ms cubic-bezier(.22,.61,.36,1) both;
+}
+.auth-reveal {
+  animation: authReveal 260ms cubic-bezier(.22,.61,.36,1) both;
+}
+@keyframes authWordmarkIn {
+  from { opacity: 0; filter: blur(5px); transform: scale(.96); }
+  to { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+@keyframes authPageEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes authReveal {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pg-welcome-wordmark {
+  text-shadow: 0 1px 6px rgba(17,24,39,.06);
+  transform: translateY(-18px);
+  animation: pgWelcomeMove 2.4s cubic-bezier(.22,.61,.36,1) both;
+}
+.pg-welcome-wordmark span { display: inline-block; }
+.pg-welcome-p,
+.pg-welcome-b { animation: pgWelcomeReveal 600ms 400ms cubic-bezier(.22,.61,.36,1) both; }
+.pg-welcome-g { animation: pgWelcomeReveal 450ms 1000ms cubic-bezier(.22,.61,.36,1) both; }
+.pg-welcome-u { animation: pgWelcomeReveal 400ms 1125ms cubic-bezier(.22,.61,.36,1) both; }
+.pg-welcome-d1 { animation: pgWelcomeReveal 400ms 1225ms cubic-bezier(.22,.61,.36,1) both; }
+.pg-welcome-d2 { animation: pgWelcomeReveal 400ms 1325ms cubic-bezier(.22,.61,.36,1) both; }
+.pg-welcome-y { animation: pgWelcomeReveal 400ms 1425ms cubic-bezier(.22,.61,.36,1) both; }
+.pg-welcome-button {
+  opacity: 0;
+  animation: pgWelcomeButton 400ms 2400ms cubic-bezier(.22,.61,.36,1) forwards;
+}
+.auth-referral-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  transition: grid-template-rows 350ms cubic-bezier(.22,.61,.36,1), opacity 350ms ease;
+}
+.auth-referral-reveal > label {
+  min-height: 0;
+  overflow: hidden;
+}
+.auth-referral-reveal-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+@keyframes pgWelcomeReveal {
+  from { opacity: 0; filter: blur(7px); transform: translateX(-5px) scale(.96); }
+  to { opacity: 1; filter: blur(0); transform: translateX(0) scale(1); }
+}
+@keyframes pgWelcomeMove {
+  0%, 79% { transform: translateY(0); }
+  100% { transform: translateY(-18px); }
+}
+@keyframes pgWelcomeButton {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

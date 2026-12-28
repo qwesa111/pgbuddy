@@ -646,22 +646,6 @@ export interface ParcelItem {
   status: 'Received' | 'Ready for Collection' | 'Collected';
 }
 
-export interface CheckoutRequest {
-  id: string;
-  stayId: string;
-  tenantId: string;
-  tenantName: string;
-  propertyId: string;
-  roomNumber: string;
-  bedCode: string;
-  requestedDate: string;
-  pendingRent: number;
-  depositHeld: number;
-  proposedDeductions: number;
-  deductionReason?: string;
-  status: 'Pending Review' | 'Inspection Done' | 'Settlement Ready' | 'Completed';
-}
-
 export interface StaffMember {
   id: string;
   ownerId: string;

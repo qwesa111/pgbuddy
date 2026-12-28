@@ -5,6 +5,8 @@ import { usePGFinder } from '../../context/PGFinderContext';
 import { ActionBtn, StatusText, ThemeSwitch } from '../../components/ui/Primitives';
 import { formatINR } from '../../utils/formatters';
 import { ComplaintItem, StaffMember } from '../../types/pgfinder';
+import { supabase } from '../../lib/supabase';
+import { OwnerFoodMenuPage } from '../../features/properties/OwnerFoodMenuPage';
 
 type Section = 'complaints' | 'food' | 'notices' | 'parcels' | 'staff' | 'subscription' | 'profile';
 
@@ -12,8 +14,6 @@ export const OwnerMorePage: React.FC = () => {
   const {
     currentUser,
     properties,
-    foodMenu,
-    updateFoodMenuDay,
     complaints,
     updateComplaintStatus,
     notices,
@@ -40,8 +40,8 @@ export const OwnerMorePage: React.FC = () => {
 
   useEffect(() => {
     const pid = searchParams.get('propertyId');
-    if (pid) setOwnerSelectedPropertyId(pid);
     const sec = searchParams.get('section') as Section | null;
+    if (pid && sec !== 'food') setOwnerSelectedPropertyId(pid);
     if (sec === ('tracking' as string)) {
       navigate('/owner/tracking');
       return;
@@ -63,6 +63,22 @@ export const OwnerMorePage: React.FC = () => {
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeMsg, setNoticeMsg] = useState('');
   const [noticePropId, setNoticePropId] = useState(ownerProps[0]?.id || 'prop-1');
+  const [noticeStatus, setNoticeStatus] = useState('');
+  const [noticeRecipientCount, setNoticeRecipientCount] = useState<number | null>(null);
+  const [noticeCategory, setNoticeCategory] = useState('General Notice');
+  const [noticePriority, setNoticePriority] = useState<'Normal' | 'Important'>('Important');
+
+  useEffect(() => {
+    if (!noticePropId) return;
+    void (async () => {
+      try {
+        const { data } = await supabase.rpc('owner_notice_recipient_count_v1', { p_property_id: noticePropId });
+        setNoticeRecipientCount(typeof data === 'number' ? data : null);
+      } catch {
+        setNoticeRecipientCount(null);
+      }
+    })();
+  }, [noticePropId]);
 
   const [parcelDesc, setParcelDesc] = useState('');
   const [parcelTenantId, setParcelTenantId] = useState('usr-tenant-1');
@@ -78,7 +94,7 @@ export const OwnerMorePage: React.FC = () => {
     setSection(s);
     setSearchParams({
       section: s,
-      ...(ownerSelectedPropertyId !== 'ALL' ? { propertyId: ownerSelectedPropertyId } : {}),
+      ...(s !== 'food' && ownerSelectedPropertyId !== 'ALL' ? { propertyId: ownerSelectedPropertyId } : {}),
     });
   };
 
@@ -94,7 +110,7 @@ export const OwnerMorePage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {section !== 'food' && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold font-display">Daily Operations, Staff &amp; Plans</h1>
           <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
@@ -115,9 +131,31 @@ export const OwnerMorePage: React.FC = () => {
             </option>
           ))}
         </select>
-      </div>
+        <p className="text-[#64748B] dark:text-[#9CA3AF]">
+          {noticeRecipientCount === null ? 'Checking active tenant recipients...' : `${noticeRecipientCount} active tenant recipient${noticeRecipientCount === 1 ? '' : 's'}`}
+        </p>
+        <select
+          value={noticeCategory}
+          onChange={(e) => setNoticeCategory(e.target.value)}
+          aria-label="Notice category"
+          className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
+        >
+          {['General Notice','Food & Mess','Water Supply','Electricity','Maintenance','Cleaning','PG Rules','Rent Reminder','Safety Notice','Important Announcement','Other'].map((category) => (
+            <option key={category} value={category}>{category}</option>
+          ))}
+        </select>
+        <select
+          value={noticePriority}
+          onChange={(e) => setNoticePriority(e.target.value as 'Normal' | 'Important')}
+          aria-label="Notice priority"
+          className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
+        >
+          <option value="Normal">Normal</option>
+          <option value="Important">Important</option>
+        </select>
+      </div>}
 
-      <div className="flex items-center gap-1 overflow-x-auto pb-1">
+      {section !== 'food' && <div className="flex items-center gap-1 overflow-x-auto pb-1">
         {navButtons.map((b) => (
           <button
             key={b.id}
@@ -132,7 +170,7 @@ export const OwnerMorePage: React.FC = () => {
             {b.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       {section === 'complaints' && (
         <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] p-4 overflow-x-auto">
@@ -203,52 +241,30 @@ export const OwnerMorePage: React.FC = () => {
         </div>
       )}
 
-      {section === 'food' && (
-        <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] p-4 space-y-3 text-xs">
-          <h2 className="text-sm font-semibold">Weekly Mess Menu Editor</h2>
-          <div className="space-y-2.5">
-            {foodMenu.map((d) => (
-              <div key={d.day} className="grid grid-cols-1 md:grid-cols-4 gap-2 p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#374151]">
-                <div className="font-semibold flex items-center">{d.day}</div>
-                <input
-                  type="text"
-                  value={d.breakfast}
-                  onChange={(e) => updateFoodMenuDay(d.day, { breakfast: e.target.value })}
-                  className="h-8 px-2 rounded-lg border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                />
-                <input
-                  type="text"
-                  value={d.lunch}
-                  onChange={(e) => updateFoodMenuDay(d.day, { lunch: e.target.value })}
-                  className="h-8 px-2 rounded-lg border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                />
-                <input
-                  type="text"
-                  value={d.dinner}
-                  onChange={(e) => updateFoodMenuDay(d.day, { dinner: e.target.value })}
-                  className="h-8 px-2 rounded-lg border border-[#E2E8F0] dark:border-[#374151] bg-[#F8FAFC] dark:bg-[#1F2937]"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {section === 'food' && <OwnerFoodMenuPage />}
 
       {section === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (!noticeTitle.trim() || !noticeMsg.trim()) return;
-              createNotice({
-                propertyId: noticePropId,
-                title: noticeTitle.trim(),
-                message: noticeMsg.trim(),
-                audience: 'All Tenants',
-                priority: 'Important',
-              });
-              setNoticeTitle('');
-              setNoticeMsg('');
+              setNoticeStatus('');
+              try {
+                await createNotice({
+                  propertyId: noticePropId,
+                  title: noticeTitle.trim(),
+                  message: noticeMsg.trim(),
+                  audience: 'All Tenants',
+                  priority: noticePriority,
+                  category: noticeCategory,
+                });
+                setNoticeTitle('');
+                setNoticeMsg('');
+                setNoticeStatus('Notice published to active tenants.');
+              } catch (error) {
+                setNoticeStatus(error instanceof Error ? error.message : 'Notice could not be published.');
+              }
             }}
             className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] p-4 space-y-3"
           >
@@ -281,6 +297,7 @@ export const OwnerMorePage: React.FC = () => {
             <button type="submit" className="w-full h-9 rounded-xl bg-[#047857] text-white font-semibold">
               Publish to Tenants
             </button>
+            {noticeStatus && <p role="status" className="text-[#047857]">{noticeStatus}</p>}
           </form>
 
           <div className="lg:col-span-7 rounded-2xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] p-4 overflow-x-auto">

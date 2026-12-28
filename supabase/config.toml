@@ -1,0 +1,69 @@
+[functions.property-media-upload-url]
+verify_jwt = true
+
+[functions.property-media-confirm]
+verify_jwt = true
+
+[functions.property-media-read-url]
+verify_jwt = true
+
+[functions.property-media-delete]
+verify_jwt = false
+
+[functions.property-admin-review]
+verify_jwt = true
+
+[functions.property-qr-generate]
+verify_jwt = true
+
+[functions.property-admin-permanent-delete]
+verify_jwt = true
+
+[functions.tenant-media-upload-url]
+verify_jwt = true
+
+[functions.tenant-media-confirm]
+verify_jwt = true
+
+[functions.tenant-media-read-url]
+verify_jwt = true
+
+[functions.tenant-media-cleanup]
+verify_jwt = true
+
+[functions.expense-media-upload-url]
+verify_jwt = true
+
+[functions.expense-media-confirm]
+verify_jwt = true
+
+[functions.expense-media-read-url]
+verify_jwt = true
+
+[functions.expense-media-cleanup]
+verify_jwt = true
+
+[functions.review-media-upload-url]
+verify_jwt = true
+
+[functions.review-media-confirm]
+verify_jwt = true
+
+[functions.review-media-read-url]
+verify_jwt = false
+
+[functions.review-media-cleanup]
+verify_jwt = false
+
+[functions.startup-event-media]
+verify_jwt = false
+
+[functions.startup-event-notifications]
+verify_jwt = false
+
+# Both handlers validate requests explicitly; archive additionally supports a server-only scheduler secret.
+[functions.governance-audit-sync]
+verify_jwt = false
+
+[functions.governance-audit-archive]
+verify_jwt = false

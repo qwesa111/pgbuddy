@@ -1,0 +1,42 @@
+.owner-inventory-page { --inventory-green:#087f23; }
+.owner-inventory-header { justify-content:space-between; }
+.owner-inventory-header .op-header-title { min-width:0; display:flex; align-items:center; gap:7px; color:#fff; }
+.owner-inventory-header .op-header-title button { display:grid; width:40px; height:44px; flex:0 0 40px; place-items:center; }
+.owner-inventory-header .op-header-title h1 { overflow:hidden; margin:0; font-size:17px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.owner-inventory-property-card {
+  display:grid; grid-template-columns:64px minmax(0,1fr) auto; align-items:center; gap:12px;
+  padding:12px; border:1px solid #cfe7d7; border-radius:16px; background:#fff;
+  box-shadow:0 8px 22px rgb(15 23 42 / 5%); animation:inventory-property-in 440ms both;
+}
+.dark .owner-inventory-property-card { border-color:#24563e; background:#111827; }
+.owner-inventory-property-photo {
+  width:64px; height:64px; display:grid; place-items:center; overflow:hidden; border-radius:12px;
+  background:#dff3e6; color:#075b35; font-size:23px; font-weight:850;
+}
+.owner-inventory-property-photo img { width:100%; height:100%; object-fit:cover; }
+.dark .owner-inventory-property-photo { background:#153629; color:#b9f2d0; }
+.owner-inventory-property-copy { min-width:0; }
+.owner-inventory-property-copy p { margin:0; color:#087f23; font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.owner-inventory-property-copy h1 { margin:3px 0; overflow-wrap:anywhere; font-size:15px; font-weight:800; line-height:1.3; }
+.owner-inventory-property-copy > span { color:#64748b; font-size:11px; }
+.owner-inventory-photo-retry { display:block; margin-top:4px; color:#087f23; font-size:10px; text-decoration:underline; }
+.owner-inventory-switch { min-height:40px; padding:0 10px; border:1px solid #cfe7d7; border-radius:9px; color:#087f23; font-size:11px; font-weight:750; }
+.dark .owner-inventory-switch { border-color:#24563e; color:#b9f2d0; }
+.owner-inventory-page > label { font-size:12px; font-weight:700; }
+.owner-inventory-page input { border-color:#dce7e1; }
+.owner-inventory-page > div.grid > a {
+  display:block; min-height:116px; border-radius:14px; padding:14px; background:#fff;
+  animation:inventory-property-in 420ms both;
+}
+.dark .owner-inventory-page > div.grid > a { background:#111827; }
+.owner-inventory-page > div.grid > a:nth-child(even) { animation-name:inventory-property-in-reverse; }
+@keyframes inventory-property-in { from { opacity:0; transform:translateX(-8px); filter:blur(2px); } to { opacity:1; transform:none; filter:none; } }
+@keyframes inventory-property-in-reverse { from { opacity:0; transform:translateX(8px); filter:blur(2px); } to { opacity:1; transform:none; filter:none; } }
+@media (max-width:420px) {
+  .owner-inventory-property-card { grid-template-columns:54px minmax(0,1fr); gap:9px; }
+  .owner-inventory-property-photo { width:54px; height:54px; }
+  .owner-inventory-switch { grid-column:1/-1; width:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .owner-inventory-property-card,.owner-inventory-page > div.grid > a { animation:none!important; }
+}

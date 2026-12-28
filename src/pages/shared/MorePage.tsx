@@ -1,3 +1,4 @@
+import { OwnerTenantServices } from '../../features/tenant-dashboard/OwnerTenantServices';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Gift, Search as SearchIcon, Settings, X } from 'lucide-react';
@@ -10,6 +11,7 @@ import {
   tenantCategories,
 } from '../../data/serviceRegistry';
 import { AnimatedSection, Skeleton } from '../../components/ui/AnimationAndSkeleton';
+import { OwnerAllFeaturesPage } from '../owner/OwnerFeaturePages';
 import { OwnerMorePage } from '../owner/OwnerMorePage';
 
 export interface MorePageProps {
@@ -25,7 +27,6 @@ export const MorePage: React.FC<MorePageProps> = ({ role }) => {
     complaints,
     notices,
     parcels,
-    checkouts,
     locationRequests,
     maintenanceRequests,
     stays,
@@ -70,7 +71,6 @@ export const MorePage: React.FC<MorePageProps> = ({ role }) => {
         complaints: complaints.filter((item) => ownerPropertyIds.has(item.propertyId) && item.status !== 'Resolved' && item.status !== 'Closed').length,
         maintenance: maintenanceRequests.filter((item) => ownerPropertyIds.has(item.propertyId) && item.status !== 'Resolved' && item.status !== 'Closed').length,
         parcels: parcels.filter((item) => ownerPropertyIds.has(item.propertyId) && item.status !== 'Collected').length,
-        checkouts: checkouts.filter((item) => ownerPropertyIds.has(item.propertyId) && item.status !== 'Completed').length,
         locationRequests: locationRequests.filter((item) => ownerPropertyIds.has(item.propertyId)).length,
         visitorRequests: visitorRequests.filter((item) => ownerPropertyIds.has(item.propertyId) && item.status === 'Pending').length,
       };
@@ -288,6 +288,7 @@ export const MorePage: React.FC<MorePageProps> = ({ role }) => {
 export const OwnerMoreRoute: React.FC = () => {
   const [searchParams] = useSearchParams();
   const section = searchParams.get('section');
+  if (section === 'complaints' || section === 'food') return <OwnerTenantServices food={section === 'food'} />;
   if (section) return <OwnerMorePage />;
-  return <MorePage role="PG_OWNER" />;
+  return <OwnerAllFeaturesPage />;
 };

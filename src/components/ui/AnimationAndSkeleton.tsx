@@ -34,8 +34,9 @@ export const SplitBlurText: React.FC<{
   text: string;
   as?: 'h1' | 'h2' | 'h3' | 'p';
   className?: string;
-}> = ({ text, as: Tag = 'h1', className = '' }) => (
-  <Tag className={`pg-split-text ${className}`} aria-label={text}>
+  id?: string;
+}> = ({ text, as: Tag = 'h1', className = '', id }) => (
+  <Tag id={id} className={`pg-split-text ${className}`} aria-label={text}>
     {text.split(' ').map((word, index) => (
       <span key={`${word}-${index}`} style={{ animationDelay: `${index * 55}ms` }} aria-hidden="true">
         {word}

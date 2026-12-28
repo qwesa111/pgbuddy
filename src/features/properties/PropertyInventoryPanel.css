@@ -1,0 +1,87 @@
+.property-inventory-panel { --inventory-border:#dce7e1; --inventory-muted:#64748b; --inventory-surface:#fff; }
+.dark .property-inventory-panel { --inventory-border:#374151; --inventory-muted:#a3afbf; --inventory-surface:#111827; }
+.inventory-main-tabs,.inventory-subtabs { display:flex; gap:7px; overflow-x:auto; scrollbar-width:thin; }
+.inventory-main-tabs { position:sticky; top:0; z-index:10; padding:8px 0; background:#f8fafc; }
+.dark .inventory-main-tabs { background:#0b1220; }
+.inventory-main-tabs button,.inventory-subtabs button {
+  min-height:44px; flex:0 0 auto; border:1px solid var(--inventory-border); border-radius:11px;
+  padding:8px 13px; background:var(--inventory-surface); font-size:12px; font-weight:750;
+  color:inherit; transition:background-color 300ms ease,color 300ms ease,border-color 300ms ease;
+}
+.inventory-main-tabs button[aria-pressed=true] { background:#087f23; border-color:#087f23; color:#fff; }
+.inventory-subtabs { padding:3px 0 8px; }
+.inventory-subtabs button { min-height:38px; padding:7px 11px; font-size:11px; }
+.inventory-subtabs button[aria-pressed=true] { border-color:#c0e7ce; background:#e8f7ed; color:#075b35; }
+.dark .inventory-subtabs button[aria-pressed=true] { border-color:#206044; background:#153629; color:#b9f2d0; }
+.inventory-add-action {
+  display:inline-flex; min-height:44px; align-items:center; gap:8px; border:0; border-radius:10px;
+  padding:0 15px; background:#087f23; color:#fff; font-size:12px; font-weight:800;
+}
+.inventory-overview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.inventory-overview-card {
+  min-width:0; min-height:82px; padding:12px; border:1px solid #e2e8f0; border-radius:14px;
+  animation:inventory-card-in 420ms both;
+}
+.inventory-overview-card:nth-child(even) { animation-name:inventory-card-in-reverse; }
+.inventory-overview-card p { margin:0 0 5px; font-size:11px; color:#526174; }
+.inventory-overview-card strong { font-size:23px; font-variant-numeric:tabular-nums; line-height:1.1; }
+.inventory-overview-card.tone-mint { background:#eaf7ef; border-color:#d0ebd9; }
+.inventory-overview-card.tone-blue { background:#edf5ff; border-color:#d9e8fb; }
+.inventory-overview-card.tone-lavender { background:#f3efff; border-color:#e4dcfa; }
+.inventory-overview-card.tone-green { background:#e7f8ef; border-color:#c8ead5; }
+.inventory-overview-card.tone-rose { background:#fff0f0; border-color:#f4d9da; }
+.inventory-overview-card.tone-amber { background:#fff7e8; border-color:#f3e5c8; }
+.inventory-overview-card.tone-slate { background:#f1f4f7; border-color:#e1e7ed; }
+.inventory-overview-card:nth-child(2) { animation-delay:35ms; }
+.inventory-overview-card:nth-child(3) { animation-delay:70ms; }
+.inventory-overview-card:nth-child(4) { animation-delay:105ms; }
+.inventory-overview-card:nth-child(5) { animation-delay:140ms; }
+.inventory-overview-card:nth-child(6) { animation-delay:175ms; }
+.inventory-overview-card:nth-child(7) { animation-delay:210ms; }
+.dark .inventory-overview-card { border-color:#374151; color:#f8fafc; }
+.dark .inventory-overview-card p { color:#c0cad6; }
+.dark .inventory-overview-card.tone-mint,.dark .inventory-overview-card.tone-green { background:#153629; }
+.dark .inventory-overview-card.tone-blue { background:#152d48; }
+.dark .inventory-overview-card.tone-lavender { background:#2a2340; }
+.dark .inventory-overview-card.tone-rose { background:#3a2328; }
+.dark .inventory-overview-card.tone-amber { background:#3a3020; }
+.dark .inventory-overview-card.tone-slate { background:#202a37; }
+.inventory-occupancy-card,.property-inventory-panel .inventory-setup-step {
+  padding:14px; border:1px solid var(--inventory-border); border-radius:14px; background:var(--inventory-surface);
+}
+.inventory-occupancy-card h3 { margin:0; font-size:13px; font-weight:800; }
+.inventory-occupancy-card p { margin:3px 0 12px; color:var(--inventory-muted); font-size:11px; }
+.inventory-occupancy-card strong { color:#087f23; font-size:18px; }
+.inventory-occupancy-card [role=progressbar] { height:10px; }
+.inventory-record-card {
+  position:relative; overflow:hidden; border-color:var(--inventory-border)!important; border-radius:15px!important;
+  background:var(--inventory-surface)!important; animation:inventory-card-in 420ms both;
+}
+.inventory-record-card:nth-child(even) { animation-name:inventory-card-in-reverse; }
+.inventory-record-card:nth-child(2) { animation-delay:40ms; }
+.inventory-record-card:nth-child(3) { animation-delay:80ms; }
+.inventory-record-card:nth-child(4) { animation-delay:120ms; }
+.inventory-loading-grid { display:grid; grid-template-columns:1fr; gap:10px; }
+.inventory-loading-grid > * { min-width:0; }
+.inventory-record-card > div:first-child h3 { font-size:14px; }
+.inventory-filter-toggle {
+  display:inline-flex; min-height:39px; align-items:center; gap:7px; border:1px solid var(--inventory-border);
+  border-radius:9px; padding:0 12px; background:var(--inventory-surface); color:inherit; font-size:11px; font-weight:750;
+}
+.inventory-filter-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+.inventory-filter-toggle svg { transition:transform 250ms ease; }
+.property-inventory-panel [role=alert] { overflow-wrap:anywhere; }
+.property-inventory-panel .owner-full-screen-action-body { display:flex; flex-direction:column; gap:12px; }
+@keyframes inventory-card-in { from { opacity:0; transform:translateX(-8px); filter:blur(2px); } to { opacity:1; transform:none; filter:none; } }
+@keyframes inventory-card-in-reverse { from { opacity:0; transform:translateX(8px); filter:blur(2px); } to { opacity:1; transform:none; filter:none; } }
+@media (min-width:520px) { .inventory-overview-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (min-width:900px) { .inventory-overview-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:640px) { .inventory-loading-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:360px) {
+  .inventory-main-tabs button { padding-inline:9px; font-size:11px; }
+  .inventory-overview-card { padding:10px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .inventory-main-tabs button,.inventory-subtabs button,.inventory-filter-toggle svg,
+  .inventory-overview-card,.inventory-record-card,.property-inventory-panel [role=status] { animation:none!important; transition:none!important; }
+}

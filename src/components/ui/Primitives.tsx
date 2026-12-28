@@ -26,8 +26,10 @@ export const SafeImage: React.FC<{
   alt: string;
   className?: string;
   fallbackTitle?: string;
-}> = ({ src, alt, className = '', fallbackTitle }) => {
-  const [failed, setFailed] = useState(false);
+  loading?: 'eager' | 'lazy';
+}> = ({ src, alt, className = '', fallbackTitle, loading = 'lazy' }) => {
+  const [failedSrc, setFailedSrc] = useState<string | undefined>();
+  const failed = failedSrc !== undefined && failedSrc === src;
 
   if (!src || failed) {
     return (
@@ -48,8 +50,10 @@ export const SafeImage: React.FC<{
     <img
       src={src}
       alt={alt}
+      loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
       className={className}
     />
   );

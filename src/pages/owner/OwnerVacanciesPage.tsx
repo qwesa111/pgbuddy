@@ -12,6 +12,9 @@ import {
   Layers,
   Lock,
   Plus,
+  Search,
+  SlidersHorizontal,
+  X,
   UserCheck,
   Wrench,
 } from 'lucide-react';
@@ -97,6 +100,21 @@ export const OwnerVacanciesPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | BedStatus>('ALL');
   const [roomSearch, setRoomSearch] = useState('');
   const [sharingFilter, setSharingFilter] = useState<'ALL' | SharingOption>('ALL');
+  const [floorFilter, setFloorFilter] = useState<'ALL' | string>('ALL');
+  const [roomTypeFilter, setRoomTypeFilter] = useState<'ALL' | 'AC' | 'Non-AC'>('ALL');
+  const [bathroomFilter, setBathroomFilter] = useState<'ALL' | 'Attached' | 'Shared' | 'Common Floor'>('ALL');
+  const [rentMin, setRentMin] = useState('');
+  const [rentMax, setRentMax] = useState('');
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState({
+    floor: 'ALL',
+    status: 'ALL',
+    sharing: 'ALL',
+    roomType: 'ALL',
+    bathroom: 'ALL',
+    rentMin: '',
+    rentMax: '',
+  });
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -280,6 +298,54 @@ export const OwnerVacanciesPage: React.FC = () => {
     );
   }
 
+  const activeSearchOrFilter =
+    roomSearch.trim() !== '' ||
+    statusFilter !== 'ALL' ||
+    floorFilter !== 'ALL' ||
+    sharingFilter !== 'ALL' ||
+    roomTypeFilter !== 'ALL' ||
+    bathroomFilter !== 'ALL' ||
+    rentMin !== '' ||
+    rentMax !== '';
+
+  const advancedFilterCount =
+    (floorFilter !== 'ALL' ? 1 : 0) +
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (sharingFilter !== 'ALL' ? 1 : 0) +
+    (roomTypeFilter !== 'ALL' ? 1 : 0) +
+    (bathroomFilter !== 'ALL' ? 1 : 0) +
+    (rentMin !== '' || rentMax !== '' ? 1 : 0);
+
+  const filteredRooms = (() => {
+    const query = roomSearch.trim().toLowerCase();
+    return propRooms.filter((room) => {
+      const floor = propFloors.find((item) => item.id === room.floorId);
+      const roomBeds = propBeds.filter((bed) => bed.roomId === room.id);
+      const tenantNames = roomBeds
+        .map((bed) => stays.find((stay) => stay.bedId === bed.id && stay.status === 'Active')?.tenantName || '')
+        .join(' ');
+      if (floorFilter !== 'ALL' && room.floorId !== floorFilter) return false;
+      if (sharingFilter !== 'ALL' && room.sharing !== sharingFilter) return false;
+      if (roomTypeFilter !== 'ALL' && (roomTypeFilter === 'AC') !== room.isAc) return false;
+      if (bathroomFilter !== 'ALL' && room.bathroomType !== bathroomFilter) return false;
+      if (rentMin && room.monthlyRent < Number(rentMin)) return false;
+      if (rentMax && room.monthlyRent > Number(rentMax)) return false;
+      if (statusFilter !== 'ALL' && !roomBeds.some((bed) => bed.status === statusFilter)) return false;
+      if (query) {
+        const searchable = [
+          room.roomNumber,
+          room.roomName || '',
+          floor?.name || '',
+          room.sharing,
+          tenantNames,
+          ...roomBeds.map((bed) => bed.bedCode),
+        ].join(' ').toLowerCase();
+        if (!searchable.includes(query)) return false;
+      }
+      return true;
+    });
+  })();
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -344,15 +410,92 @@ export const OwnerVacanciesPage: React.FC = () => {
       </section>
       <div className="owner-inventory-status-grid">
         {[
-          ['Occupied',occupiedCount,UserCheck,'occupied'],
-          ['Available',availableCount,BedSingle,'available'],
-          ['Reserved',reservedCount,CalendarClock,'reserved'],
-          ['Maintenance',maintenanceCount,Wrench,'maintenance'],
-        ].map(([label,count,Icon,tone])=>{
+          ['Occupied',occupiedCount,UserCheck,'occupied','Occupied'],
+          ['Available',availableCount,BedSingle,'available','Available'],
+          ['Reserved',reservedCount,CalendarClock,'reserved','Reserved'],
+          ['Maintenance',maintenanceCount,Wrench,'maintenance','Under Maintenance'],
+        ].map(([label,count,Icon,tone,status])=>{
           const IconComponent=Icon as React.ComponentType<{className?:string}>;
-          return <div key={String(label)} className={`owner-inventory-status-card owner-inventory-status-${tone}`}><span><IconComponent/></span><strong>{String(count)}</strong><small>{String(label)}</small></div>;
+          const isSelected = statusFilter === status;
+          return <button
+            type="button"
+            key={String(label)}
+            aria-pressed={isSelected}
+            onClick={() => setStatusFilter(isSelected ? 'ALL' : (status as BedStatus))}
+            className={`owner-inventory-status-card owner-inventory-status-${tone}${isSelected ? ' owner-inventory-status-selected' : ''}`}
+          ><span><IconComponent/></span><strong>{String(count)}</strong><small>{String(label)}</small></button>;
         })}
       </div>
+
+      {unlocked && (
+        <div className="owner-inventory-search-tools">
+          <div className="owner-inventory-search-row">
+            <label className="owner-inventory-search">
+              <Search />
+              <input
+                value={roomSearch}
+                onChange={(event) => setRoomSearch(event.target.value)}
+                placeholder="Search room, bed or tenant..."
+                aria-label="Search room, bed or tenant"
+              />
+              {roomSearch && (
+                <button type="button" aria-label="Clear search" onClick={() => setRoomSearch('')}>
+                  <X />
+                </button>
+              )}
+            </label>
+            <button
+              type="button"
+              className="owner-inventory-filter-button"
+              onClick={() => {
+                setDraftFilters({
+                  floor: floorFilter,
+                  status: statusFilter,
+                  sharing: sharingFilter,
+                  roomType: roomTypeFilter,
+                  bathroom: bathroomFilter,
+                  rentMin,
+                  rentMax,
+                });
+                setFilterModalOpen(true);
+              }}
+            >
+              <SlidersHorizontal />
+              <span>Filter</span>
+              {advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}
+            </button>
+          </div>
+          {(activeSearchOrFilter) && (
+            <div className="owner-inventory-active-row">
+              <div className="owner-inventory-chips">
+                {roomSearch && <button type="button" onClick={() => setRoomSearch('')}>Search: {roomSearch} <X /></button>}
+                {statusFilter !== 'ALL' && <button type="button" onClick={() => setStatusFilter('ALL')}>{statusFilter === 'Under Maintenance' ? 'Maintenance' : statusFilter} <X /></button>}
+                {floorFilter !== 'ALL' && <button type="button" onClick={() => setFloorFilter('ALL')}>{propFloors.find((floor) => floor.id === floorFilter)?.name || 'Floor'} <X /></button>}
+                {sharingFilter !== 'ALL' && <button type="button" onClick={() => setSharingFilter('ALL')}>{sharingFilter} sharing <X /></button>}
+                {roomTypeFilter !== 'ALL' && <button type="button" onClick={() => setRoomTypeFilter('ALL')}>{roomTypeFilter} <X /></button>}
+                {bathroomFilter !== 'ALL' && <button type="button" onClick={() => setBathroomFilter('ALL')}>{bathroomFilter} <X /></button>}
+              </div>
+              <span className="owner-inventory-results-count">{filteredRooms.length} room{filteredRooms.length === 1 ? '' : 's'} found</span>
+              <button
+                type="button"
+                className="owner-inventory-clear"
+                onClick={() => {
+                  setRoomSearch('');
+                  setStatusFilter('ALL');
+                  setFloorFilter('ALL');
+                  setSharingFilter('ALL');
+                  setRoomTypeFilter('ALL');
+                  setBathroomFilter('ALL');
+                  setRentMin('');
+                  setRentMax('');
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {!unlocked ? (
         <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#374151] bg-white dark:bg-[#111827] p-6 text-xs space-y-2">
@@ -365,7 +508,61 @@ export const OwnerVacanciesPage: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-3 owner-vacancy-page-content">
+        <div className={`space-y-3 owner-vacancy-page-content${activeSearchOrFilter ? ' owner-inventory-filtered-active' : ''}`}>
+          {activeSearchOrFilter && (
+            <section className="owner-inventory-filtered-results">
+              <div className="owner-floor-room-heading"><h2>Matching rooms</h2><span>{filteredRooms.length} found</span></div>
+              {filteredRooms.length === 0 ? (
+                <div className="owner-inventory-empty">
+                  <Search />
+                  <h3>No matching results</h3>
+                  <p>Try clearing filters or changing your search.</p>
+                  <button type="button" onClick={() => {
+                    setRoomSearch(''); setStatusFilter('ALL'); setFloorFilter('ALL'); setSharingFilter('ALL');
+                    setRoomTypeFilter('ALL'); setBathroomFilter('ALL'); setRentMin(''); setRentMax('');
+                  }}>Clear search and filters</button>
+                </div>
+              ) : (
+                <div className="owner-inventory-filtered-floors">
+                  {propFloors.map((floor) => {
+                    const floorRooms = filteredRooms.filter((room) => room.floorId === floor.id);
+                    if (floorRooms.length === 0) return null;
+                    return (
+                      <section key={floor.id} className="owner-inventory-filtered-floor">
+                        <h3><Layers /> {floor.name}</h3>
+                        <div className="owner-mobile-room-list">
+                          {floorRooms.map((room) => {
+                            const roomBeds = propBeds.filter((bed) => bed.roomId === room.id);
+                            return (
+                              <article className="owner-mobile-room-card" key={room.id}>
+                                <button type="button" className="owner-mobile-room-heading" onClick={() => navigate(`/owner/floors-beds/${activeProp?.id}/${floor.id}/${room.id}`)}>
+                                  <span><strong>Room {room.roomNumber}</strong><small>{room.sharing} Sharing · {room.isAc ? 'AC' : 'Non-AC'} · {room.bathroomType}</small></span><ChevronRight />
+                                </button>
+                                <div className={`owner-floor-bed-grid owner-floor-bed-grid-${room.capacity}`}>
+                                  {roomBeds.map((bed) => {
+                                    const stay = stays.find((item) => item.bedId === bed.id && item.status === 'Active');
+                                    const tone = bed.status === 'Occupied' ? 'occupied' : bed.status === 'Available' ? 'available' : bed.status === 'Reserved' ? 'reserved' : bed.status === 'Under Maintenance' ? 'maintenance' : 'inactive';
+                                    const matchingBed = statusFilter !== 'ALL' && bed.status === statusFilter;
+                                    return (
+                                      <button key={bed.id} type="button" className={`owner-floor-bed owner-floor-bed-${tone}${matchingBed ? ' owner-floor-bed-match' : ''}`} onClick={() => navigate(`/owner/floors-beds/${activeProp?.id}/${floor.id}/${room.id}?bedId=${bed.id}`)}>
+                                        <BedSingle /><strong>{bed.bedCode}</strong><span>{bed.status === 'Under Maintenance' ? 'Maintenance' : bed.status}</span>
+                                        {stay && <small>{stay.tenantName}</small>}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <div className="owner-mobile-room-footer"><strong>{formatINR(room.monthlyRent)} <small>/ bed</small></strong><small>{roomBeds.filter((bed) => bed.status === 'Available').length} available</small></div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
           <div className="owner-floor-section-heading"><h2>Floors</h2><button type="button" onClick={() => { setFName(`Floor ${propFloors.length}`); setFNumber(String(propFloors.length)); setFDesc(''); setFOperational(true); setFloorModal({mode:'add'}); }}><Plus/> Add Floor</button></div>
           {propFloors.length===0?<div className="owner-inventory-empty"><Layers/><h3>Add your first floor</h3><p>Create a floor to begin adding rooms and beds.</p></div>:<div className="owner-floor-card-list">{propFloors.map((floor)=>{
             const floorRooms=propRooms.filter((room)=>room.floorId===floor.id);
@@ -740,6 +937,74 @@ export const OwnerVacanciesPage: React.FC = () => {
           })}
         </div>
       )}
+
+      <ModalSheet
+        open={filterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        title="Filter rooms"
+        subtitle={`${advancedFilterCount} selected filter${advancedFilterCount === 1 ? '' : 's'}`}
+      >
+        <div className="owner-inventory-filter-panel space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="tenant-field">Floor
+              <select value={draftFilters.floor} onChange={(event) => setDraftFilters((draft) => ({ ...draft, floor: event.target.value }))}>
+                <option value="ALL">All floors</option>
+                {propFloors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
+              </select>
+            </label>
+            <label className="tenant-field">Bed status
+              <select value={draftFilters.status} onChange={(event) => setDraftFilters((draft) => ({ ...draft, status: event.target.value }))}>
+                <option value="ALL">All statuses</option>
+                <option value="Available">Available</option>
+                <option value="Occupied">Occupied</option>
+                <option value="Reserved">Reserved</option>
+                <option value="Under Maintenance">Maintenance</option>
+              </select>
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="tenant-field">Sharing
+              <select value={draftFilters.sharing} onChange={(event) => setDraftFilters((draft) => ({ ...draft, sharing: event.target.value }))}>
+                <option value="ALL">All sharing types</option>
+                {['Single','Double','Triple','Four','Five','Six'].map((sharing) => <option key={sharing} value={sharing}>{sharing}</option>)}
+              </select>
+            </label>
+            <label className="tenant-field">Room type
+              <select value={draftFilters.roomType} onChange={(event) => setDraftFilters((draft) => ({ ...draft, roomType: event.target.value }))}>
+                <option value="ALL">All types</option><option value="AC">AC</option><option value="Non-AC">Non-AC</option>
+              </select>
+            </label>
+          </div>
+          <label className="tenant-field">Bathroom
+            <select value={draftFilters.bathroom} onChange={(event) => setDraftFilters((draft) => ({ ...draft, bathroom: event.target.value }))}>
+              <option value="ALL">All bathrooms</option>
+              {['Attached','Shared','Common Floor'].map((bathroom) => <option key={bathroom} value={bathroom}>{bathroom}</option>)}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="tenant-field">Minimum rent
+              <input type="number" min="0" value={draftFilters.rentMin} onChange={(event) => setDraftFilters((draft) => ({ ...draft, rentMin: event.target.value }))} />
+            </label>
+            <label className="tenant-field">Maximum rent
+              <input type="number" min="0" value={draftFilters.rentMax} onChange={(event) => setDraftFilters((draft) => ({ ...draft, rentMax: event.target.value }))} />
+            </label>
+          </div>
+          <div className="owner-inventory-filter-actions">
+            <button type="button" onClick={() => setDraftFilters({ floor:'ALL', status:'ALL', sharing:'ALL', roomType:'ALL', bathroom:'ALL', rentMin:'', rentMax:'' })}>Clear All</button>
+            <button type="button" onClick={() => setFilterModalOpen(false)}>Close</button>
+            <button type="button" className="owner-inventory-apply" onClick={() => {
+              setFloorFilter(draftFilters.floor);
+              setStatusFilter(draftFilters.status as 'ALL' | BedStatus);
+              setSharingFilter(draftFilters.sharing as 'ALL' | SharingOption);
+              setRoomTypeFilter(draftFilters.roomType as 'ALL' | 'AC' | 'Non-AC');
+              setBathroomFilter(draftFilters.bathroom as 'ALL' | 'Attached' | 'Shared' | 'Common Floor');
+              setRentMin(draftFilters.rentMin);
+              setRentMax(draftFilters.rentMax);
+              setFilterModalOpen(false);
+            }}>Apply Filters</button>
+          </div>
+        </div>
+      </ModalSheet>
 
       {/* Add / Edit Floor Modal */}
       <ModalSheet

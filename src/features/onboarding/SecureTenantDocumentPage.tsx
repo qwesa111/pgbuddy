@@ -1,0 +1,44 @@
+import React,{lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation,useNavigate,useParams } from 'react-router-dom';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { ArrowLeft,LockKeyhole,Minus,Plus,RotateCcw } from 'lucide-react';
+import { useAuth } from '../../auth/AuthContext';
+import { MediaItem,OnboardingDetail,onboardingRpc,tenantMedia } from './onboardingApi';
+import { mediaTitle } from './TenantDetailPresentation';
+import { useSecureViewerPrivacy } from './secureViewerPrivacy';
+import './tenantDetails.css';
+const SecurePdf=lazy(()=>import('./SecurePdf'));
+type Content={url?:string;bytes?:Uint8Array;mime:string;media:MediaItem;expires:number;identity:string};
+export function SecureTenantDocumentPage(){
+ const {onboardingId='',documentId=''}=useParams();const location=useLocation();const navigate=useNavigate();const {user,session}=useAuth();const privacy=useSecureViewerPrivacy();
+ const [content,setContent]=useState<Content|null>(null);const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [attempt,setAttempt]=useState(0);const [zoom,setZoom]=useState(1);const [page,setPage]=useState(1);const [total,setTotal]=useState(0);const area=useRef<HTMLDivElement>(null);const pointers=useRef(new Map<number,{x:number;y:number}>());const gesture=useRef<{distance:number;zoom:number}|null>(null);
+ const back=useCallback(()=>{const state=location.state as {detailState?:Record<string,unknown>;detailScroll?:number}|null;navigate(`/owner/tenants/${onboardingId}`,{replace:true,state:{...state?.detailState,restoreDetailScroll:state?.detailScroll||0}});},[navigate,onboardingId,location.state]);
+ useEffect(()=>{if(!Capacitor.isNativePlatform())return;let active=true;let handle:Awaited<ReturnType<typeof App.addListener>>|undefined;void App.addListener('backButton',back).then(value=>{if(active)handle=value;else void value.remove();});return()=>{active=false;void handle?.remove();};},[back]);
+ useEffect(()=>{const root=document.getElementById('root');const old=root?.inert;const overflow=document.body.style.overflow;if(root)root.inert=true;document.body.style.overflow='hidden';return()=>{if(root)root.inert=old||false;document.body.style.overflow=overflow;};},[]);
+ useEffect(()=>{if(!privacy.ready||!user||!session)return;let active=true;let objectUrl='';let bytesHeld:Uint8Array|undefined;let timer=0;const abort=new AbortController();const started=Date.now();setContent(null);setError('');setBusy(true);setZoom(1);setPage(1);setTotal(0);
+  const clear=()=>{bytesHeld?.fill(0);if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}abort.abort();if(active){setContent(null);setBusy(false);setError('Secure access expired. Authorize again to continue viewing.');}};
+  void(async()=>{try{
+   const detail=await onboardingRpc<OnboardingDetail>('tenant_onboarding_detail_v1',{p_id:onboardingId});const media=detail.media.find(item=>item.id===documentId);if(!media)throw new Error('Document not found or access denied.');
+   if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(media.mime))throw new Error('Preview is not available for this document format.');
+   if(!active)return;
+   const access=await tenantMedia<{url:string;mime:string;expiresIn:number}>('tenant-media-read-url',{mediaId:documentId});if(!active)return;
+   if(access.mime!==media.mime||!Number.isFinite(access.expiresIn)||access.expiresIn<=0)throw new Error('Invalid secure media response.');
+   const expires=Math.min(started+Math.min(access.expiresIn,60)*1000-1000,(session.expires_at||0)*1000);const remaining=expires-Date.now();if(remaining<=0)throw new Error('Secure access expired. Authorize again.');timer=window.setTimeout(clear,remaining);
+   const url=new URL(access.url);if(url.protocol!=='https:')throw new Error('Secure media URL is invalid.');
+   const response=await fetch(url,{signal:abort.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw new Error(response.status===403?'Access denied or secure link expired. Authorize again.':'The document could not be loaded.');
+   const blob=await response.blob();if(!active||Date.now()>=expires)return;if(blob.size>10*1024*1024)throw new Error('Document exceeds the supported preview size.');
+   if(media.mime==='application/pdf'){const bytes=new Uint8Array(await blob.arrayBuffer());bytesHeld=bytes;if(active&&Date.now()<expires)setContent({bytes,mime:media.mime,media,expires,identity:`${user.id}:${onboardingId}:${documentId}`});else bytes.fill(0);}
+   else{objectUrl=URL.createObjectURL(new Blob([blob],{type:media.mime}));setContent({url:objectUrl,mime:media.mime,media,expires,identity:`${user.id}:${onboardingId}:${documentId}`});}
+  }catch(reason){if(active&&!abort.signal.aborted)setError(reason instanceof Error?reason.message:'Access denied or document unavailable.');}finally{if(active)setBusy(false);}})();
+  return()=>{active=false;bytesHeld?.fill(0);abort.abort();window.clearTimeout(timer);if(objectUrl)URL.revokeObjectURL(objectUrl);};
+ },[privacy.ready,user?.id,session?.expires_at,onboardingId,documentId,attempt]);
+ const exposed=privacy.ready&&privacy.visible&&!!user&&!!session&&!!content&&content.identity===`${user.id}:${onboardingId}:${documentId}`&&Date.now()<content.expires;
+ const onPointerDown=(event:React.PointerEvent<HTMLDivElement>)=>{if(!content?.url)return;event.currentTarget.setPointerCapture(event.pointerId);pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});if(pointers.current.size===2){const [a,b]=[...pointers.current.values()];gesture.current={distance:Math.hypot(a.x-b.x,a.y-b.y),zoom};}};
+ const onPointerMove=(event:React.PointerEvent<HTMLDivElement>)=>{const old=pointers.current.get(event.pointerId);if(!old)return;pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});if(pointers.current.size===2&&gesture.current){const [a,b]=[...pointers.current.values()];setZoom(Math.max(.5,Math.min(4,gesture.current.zoom*Math.hypot(a.x-b.x,a.y-b.y)/Math.max(1,gesture.current.distance))));}else if(area.current&&zoom>1){area.current.scrollLeft-=event.clientX-old.x;area.current.scrollTop-=event.clientY-old.y;}};
+ const endPointer=(event:React.PointerEvent<HTMLDivElement>)=>{pointers.current.delete(event.pointerId);gesture.current=null;};
+ return createPortal(<main className="sv-page" aria-label="Secure document viewer" onContextMenu={event=>event.preventDefault()}><header><button onClick={back} aria-label="Back to tenant details"><ArrowLeft size={20}/><span>Back</span></button><div><h1>{content?mediaTitle(content.media):'Secure Document Viewer'}</h1><small><LockKeyhole size={12}/>Protected access{content?` · ${content.mime==='application/pdf'?'PDF':'Image'}`:''}</small></div></header><nav aria-label="Document zoom"><button disabled={!exposed} aria-label="Zoom out" onClick={()=>setZoom(value=>Math.max(.5,value-.25))}><Minus size={18}/></button><span>{Math.round(zoom*100)}%</span><button disabled={!exposed} aria-label="Zoom in" onClick={()=>setZoom(value=>Math.min(4,value+.25))}><Plus size={18}/></button><button disabled={!exposed} aria-label="Reset zoom" onClick={()=>setZoom(1)}><RotateCcw size={17}/></button>{total>0&&<span>Page {page} / {total}</span>}</nav><div ref={area} className={`sv-content ${content?.url?'sv-image-content':''}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPointer} onPointerCancel={endPointer}>
+  {privacy.error||error?<div className="sv-message" role="alert"><LockKeyhole size={28}/><p>{privacy.error||error}</p>{!privacy.error&&<button disabled={busy} onClick={()=>setAttempt(value=>value+1)}>Authorize Again</button>}</div>:!privacy.ready||busy?<div className="sv-message" role="status"><div className="td-skeleton"/><p>Authorizing protected preview…</p></div>:!privacy.visible?<div className="sv-message"><LockKeyhole size={30}/><p>Document hidden for privacy. Return to this window to view it.</p></div>:exposed&&content?<><span className="sv-watermark">Protected · Authorized view</span>{content.url?<img src={content.url} alt={mediaTitle(content.media)} draggable={false} onError={()=>{if(content.url)URL.revokeObjectURL(content.url);setContent(null);setError('The image could not be decoded. Authorize again or return to tenant details.');}} style={{width:`${zoom*100}%`,maxHeight:zoom===1?'75dvh':undefined}}/>:content.bytes?<Suspense fallback={<p role="status">Preparing PDF viewer…</p>}><SecurePdf bytes={content.bytes} zoom={zoom} onPage={setPage} onTotal={setTotal}/></Suspense>:null}</>:<p className="sv-message">Session unavailable. Return and sign in again.</p>}
+ </div><footer>{Capacitor.getPlatform()==='android'?'Android secure-window protection enabled.':'Browser screenshots and screen recordings cannot be reliably prevented.'}</footer></main>,document.body);
+}

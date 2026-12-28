@@ -1,0 +1,67 @@
+/* Event screens use Home's entrance, text/image keyframes and HomeSection observer. */
+.event-motion { overflow-x: clip; }
+.event-motion.event-detail { animation: none; }
+.event-motion .event-mobile-header { isolation: isolate; background: transparent; animation: none; }
+.event-motion .event-mobile-header::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #075b35; animation: home-header-in 500ms cubic-bezier(.2,.7,.2,1) both; }
+.event-motion .event-mobile-header > button, .event-motion .event-mobile-header > h1, .event-motion .event-mobile-header-actions { animation: home-detail-in 450ms 350ms both; }
+.event-motion .event-mobile-header-actions > :nth-child(2) { animation: home-detail-in 400ms 400ms both; }
+.event-motion .event-list-header { grid-template-columns: 44px auto; justify-content: space-between; }
+.event-motion .event-search-row { grid-template-columns: minmax(0,1fr) 44px; }
+.event-motion .event-preferences-link { min-height: 40px; border: 0; padding: 4px 0; background: transparent; color: var(--event-muted); font-size: 12px; text-decoration: underline; }
+.event-motion :is(button,a) { transition: scale 160ms ease, background-color 400ms ease, color 400ms ease; }
+.event-motion :is(button,a):active { scale: .97; }
+.event-motion :is(button,a,input,select):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.event-motion, .event-motion .event-card, .event-motion .event-panel { transition: background-color 400ms ease, color 400ms ease; }
+.event-motion .event-card-reveal { height: 100%; --slide-x: -12px; }
+.event-motion .event-reveal-right { --slide-x: 12px; }
+.event-motion .event-card-reveal .event-card { height: 100%; animation: none; transition: transform 450ms ease, background-color 400ms ease; }
+.event-motion .event-card-reveal:not(.is-visible):not(:focus-within) .event-card { transform: translateX(var(--slide-x)); }
+.event-motion .event-card-reveal.is-entering .event-card { animation: home-tile-in 450ms var(--home-delay) both; }
+.event-motion .event-search { --slide-x: -10px; }
+.event-motion .event-filter-button { --slide-x: 10px; }
+.event-motion .event-search-reveal.is-entering :is(.event-search,.event-filter-button) { animation: home-tile-in 450ms var(--home-delay) both; }
+.event-motion .home-reveal :is(.event-card-body > *, .event-card-facts > *, .event-detail-overview > *, .event-info-row, .event-info-register > *, .event-detail-tab-panel > *, .event-registration-pass > *, .event-pagination, .event-intro) {
+  transition: opacity 400ms ease, filter 400ms ease, transform 400ms ease;
+}
+.event-motion .home-reveal:not(.is-visible):not(:focus-within) :is(.event-card-body > *, .event-card-facts > *, .event-detail-overview > *, .event-info-row, .event-info-register > *, .event-detail-tab-panel > *, .event-registration-pass > *, .event-pagination, .event-intro) {
+  opacity: 0; filter: blur(4px); transform: translateY(6px);
+}
+.event-motion .home-reveal.is-entering :is(.event-card-body > *, .event-detail-overview > *, .event-pagination) { animation: home-detail-in 400ms calc(var(--home-delay) + var(--event-stagger, 50ms)) both; }
+.event-motion .home-reveal.is-entering .home-text > span { animation: home-detail-in 400ms calc(var(--home-delay) + var(--word-delay)) both; }
+.event-motion .event-mobile-header .home-text > span { animation: home-detail-in 400ms calc(350ms + var(--word-delay)) both; }
+.event-motion .event-card-body > :nth-child(2) { --event-stagger: 40ms; }
+.event-motion .event-card-body > :nth-child(3) { --event-stagger: 80ms; }
+.event-motion .event-card-body > :nth-child(4) { --event-stagger: 120ms; }
+.event-motion .event-card-body > :nth-child(n+5) { --event-stagger: 160ms; }
+.event-motion .event-info-row { --slide-x: -8px; }
+.event-motion .event-info-row:nth-child(even) { --slide-x: 8px; }
+.event-motion .event-info-card.is-entering .event-info-row { animation: home-tile-in 450ms calc(var(--home-delay) + 50ms) both; }
+.event-motion .event-info-card.is-entering .event-info-register > div { animation: home-detail-in 400ms calc(var(--home-delay) + 130ms) both; }
+.event-motion .home-reveal:not(.is-visible):not(:focus-within) .event-info-row { transform: translateX(var(--slide-x)); }
+.event-motion .home-reveal .event-card-visual > :first-child, .event-motion .event-gallery-reveal .event-photo-gallery-frame { transition: opacity 450ms ease, filter 450ms ease, scale 450ms ease; }
+.event-motion .home-reveal:not(.is-visible):not(:focus-within) .event-card-visual > :first-child, .event-motion .event-gallery-reveal:not(.is-visible):not(:focus-within) .event-photo-gallery-frame { opacity: .2; filter: blur(3px); scale: .96; }
+.event-motion :is(.event-card-visual,.event-photo-gallery-frame) img { animation: home-photo-in 450ms both; }
+.event-motion .event-gallery-reveal:empty { display: none; }
+.event-motion .event-detail-register, .event-motion .event-external-note { animation: home-detail-in 400ms 950ms both; }
+.event-motion .event-detail-tabs button { animation: home-detail-in 400ms 950ms both; }
+.event-motion .event-detail-tabs button:nth-child(2) { animation-delay: 1000ms; }
+.event-motion .event-detail-tabs button:nth-child(3) { animation-delay: 1050ms; }
+.event-motion .event-detail-actions > button { animation: home-detail-in 400ms 1150ms both; }
+.event-motion .event-detail-actions > button:nth-child(2) { animation-delay: 1200ms; }
+.event-motion .event-detail-actions > button:nth-child(3) { animation-delay: 1250ms; }
+.event-content-leaving { opacity: 0; transform: translateX(-6px); filter: blur(3px); }
+.event-motion .event-cards, .event-motion .event-tab-switch { transition: opacity 140ms ease, transform 140ms ease, filter 140ms ease; }
+.event-motion .event-tab-enter { animation: home-detail-in 350ms both; }
+.event-motion .event-tab-enter > * { animation: home-detail-in 350ms 40ms both; }
+.event-motion .event-tab-enter > :nth-child(n+2) { animation-delay: 80ms; }
+.event-motion-drawer .event-filter-drawer { animation: explore-panel-in 300ms ease both; }
+.event-motion-drawer.is-closing { animation: event-overlay-in 240ms ease reverse both; pointer-events: none; }
+.event-motion-drawer.is-closing .event-filter-drawer { animation: explore-panel-out 240ms ease both; }
+.event-motion-drawer .home-text > span { animation: home-detail-in 350ms calc(150ms + var(--word-delay)) both; }
+.event-motion-drawer .event-filter-body > section > :not(h3) { animation: home-detail-in 350ms 180ms both; }
+.event-motion-drawer .event-filter-body > section > :nth-child(n+3) { animation-delay: 220ms; }
+@media (prefers-reduced-motion: reduce) {
+  .event-motion *, .event-motion *::before, .event-motion-drawer, .event-motion-drawer * { animation: none !important; transition: none !important; }
+  .event-motion .home-reveal, .event-motion .home-reveal *, .event-motion .event-content-leaving { opacity: 1 !important; filter: none !important; transform: none !important; scale: 1 !important; }
+  .event-motion :is(button,a):active { scale: 1; }
+}

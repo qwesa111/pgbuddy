@@ -1,117 +1,185 @@
-import React from 'react';
+import { TransferRequests, TransferRequestDetail } from './features/transfers/TransferRequests';
+import { TenantNavigationTracker } from './features/onboarding/tenantDetailNavigation';
+import React, { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
-import { PGFinderProvider } from './context/PGFinderContext';
 import { AuthProvider } from './auth/AuthContext';
 import { RequireRole } from './auth/RequireRole';
-import { TenantLayout } from './layouts/TenantLayout';
-import { TenantAccountPage, TenantSettingsPage, TenantLanguagePage, TenantEditProfilePage, TenantNotificationsPage, TenantRequestsPage, TenantConnectPage, TenantRewardsPage, TenantSupportPage, TenantMaintenancePage } from './pages/tenant/TenantServicePages';
-import { DashboardShell } from './layouts/DashboardShell';
+import { LocationProvider } from './context/LocationContext';
+import { NativeNotificationProvider } from './features/notifications/NativeNotificationProvider';
 
-import { LandingPage } from './pages/public/LandingPage';
-import { AuthPage } from './pages/public/AuthPage';
-import { JoinPropertyPage } from './pages/public/JoinPropertyPage';
+const LazyPGFinderProvider = lazy(() => import('./context/PGFinderContext').then((module) => ({ default: module.PGFinderProvider })));
+const TenantLayout = lazy(() => import('./layouts/TenantLayout').then((module) => ({ default: module.TenantLayout })));
+const DashboardShell = lazy(() => import('./layouts/DashboardShell').then((module) => ({ default: module.DashboardShell })));
+const LandingPage = lazy(() => import('./pages/public/LandingPage').then((module) => ({ default: module.LandingPage })));
+const WelcomePage = lazy(() => import('./pages/public/WelcomePage').then((module) => ({ default: module.WelcomePage })));
+const AuthPage = lazy(() => import('./pages/public/AuthPage').then((module) => ({ default: module.AuthPage })));
+const JoinPropertyPage = lazy(() => import('./pages/public/JoinPropertyPage').then((module) => ({ default: module.JoinPropertyPage })));
+const PropertyQrLandingPage = lazy(() => import('./features/onboarding/TenantQrJoinPage').then((module) => ({ default: module.TenantQrJoinPage })));
+const VisitorRequestPage = lazy(() => import('./pages/shared/VisitorRequestPage').then((module) => ({ default: module.VisitorRequestPage })));
+const TenantHomePage = lazy(() => import('./pages/tenant/TenantHomePage').then((module) => ({ default: module.TenantHomePage })));
+const TenantMyPgPage = lazy(() => import('./features/tenant-dashboard/TenantModuleRoutes').then((module) => ({ default: module.TenantMyPgRoute })));
+const TenantFoodMenuPage = lazy(() => import('./features/tenant-dashboard/TenantFoodMenuPage').then(m => ({ default: m.TenantFoodMenuPage })));
+const TenantRentPage = lazy(() => import('./features/tenant-dashboard/TenantRentPage').then(m => ({ default: m.TenantRentPage })));
+const TenantComplaintsPage = lazy(() => import('./features/tenant-dashboard/ComplaintsPage').then(m => ({ default: m.ComplaintsPage })));
+const TenantNoticeStream = lazy(() => import('./features/tenant-dashboard/TenantModuleRoutes').then(m => ({ default: m.TenantNoticeStream })));
+const TenantRulesPage = lazy(() => import('./features/tenant-dashboard/TenantModuleRoutes').then(m => ({ default: m.TenantRulesPage })));
+const TenantDocumentsRoute = lazy(() => import('./features/tenant-dashboard/TenantModuleRoutes').then(m => ({ default: m.TenantDocumentsRoute })));
+const TenantExpensesPage = lazy(() => import('./pages/tenant/TenantExpensesPage').then((module) => ({ default: module.TenantExpensesPage })));
+const TenantProfilePage = lazy(() => import('./pages/tenant/TenantProfilePage').then((module) => ({ default: module.TenantProfilePage })));
+const TenantAccountPage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantAccountPage })));
+const TenantSettingsPage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantSettingsPage })));
+const TenantLanguagePage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantLanguagePage })));
+const TenantEditProfilePage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantEditProfilePage })));
+const TenantNotificationsPage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantNotificationsPage })));
+const TenantRequestsPage = lazy(() => import('./features/onboarding/OnboardingPages').then((module) => ({ default: module.TenantRequestsLivePage })));
+const TenantRewardsPage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantRewardsPage })));
+const TenantSupportPage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantSupportPage })));
+const TenantMaintenancePage = lazy(() => import('./pages/tenant/TenantServicePages').then((module) => ({ default: module.TenantMaintenancePage })));
+const OwnerDashboardPage = lazy(() => import('./pages/owner/OwnerDashboardPage').then((module) => ({ default: module.OwnerDashboardPage })));
+const OwnerManageBedsPage = lazy(() => import('./features/properties/OwnerManageBedsPage').then((module) => ({ default: module.OwnerManageBedsPage })));
+const OwnerTenantsPage = lazy(() => import('./features/onboarding/OnboardingPages').then((module) => ({ default: module.OwnerOperationalTenantsPage })));
+const OwnerFinancePage = lazy(() => import('./pages/owner/OwnerFinanceRedesign').then((module) => ({ default: module.OwnerFinanceRoute })));
+const OwnerPaymentHistoryPage = lazy(() => import('./features/rent/RentManagementPage').then((module) => ({ default: module.PaymentHistoryPage })));
+const RentTenantDetailsPage = lazy(() => import('./features/rent/RentTenantDetailsPage').then((module) => ({ default: module.RentTenantDetailsPage })));
+const StayTypeConversionRequestsPage = lazy(() => import('./features/rent/StayTypeConversion').then((module) => ({ default: module.StayTypeConversionRequestsPage })));
+const StayTypeConversionDetailPage = lazy(() => import('./features/rent/StayTypeConversion').then((module) => ({ default: module.StayTypeConversionDetailPage })));
+const OwnerMaintenancePage = lazy(() => import('./pages/owner/OwnerMaintenancePage').then((module) => ({ default: module.OwnerMaintenancePage })));
+const OwnerReviewsPage = lazy(() => import('./pages/owner/OwnerReviewsLivePage').then((module) => ({ default: module.OwnerReviewsLivePage })));
+const OwnerProfilePage = lazy(() => import('./pages/owner/OwnerProfilePage').then((module) => ({ default: module.OwnerProfilePage })));
+const OwnerTenantManagementPage = lazy(() => import('./features/onboarding/OwnerTenantManagement').then((module) => ({ default: module.OwnerTenantManagementPage })));
+const OwnerTenantDetailPage = lazy(() => import('./features/onboarding/OwnerTenantManagement').then((module) => ({ default: module.OwnerTenantDetailPage })));
+const TrackingAnalyticsPage = lazy(() => import('./pages/owner/TrackingAnalyticsPage').then((module) => ({ default: module.TrackingAnalyticsPage })));
+const TenantVisitorPassPage = lazy(() => import('./pages/tenant/TenantVisitorPassPage').then((module) => ({ default: module.TenantVisitorPassPage })));
+const OwnerVisitorManagementPage = lazy(() => import('./pages/owner/OwnerVisitorManagementPage').then((module) => ({ default: module.OwnerVisitorManagementPage })));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage').then((module) => ({ default: module.AdminDashboardPage })));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then((module) => ({ default: module.AdminUsersPage })));
+const AdminInvitationsPage = lazy(() => import('./pages/admin/AdminInvitationsPage').then((module) => ({ default: module.AdminInvitationsPage })));
+const AdminDocumentsPage = lazy(() => import('./pages/admin/AdminDocumentsPage').then((module) => ({ default: module.AdminDocumentsPage })));
+const AdminSubscriptionsPage = lazy(() => import('./pages/admin/AdminSubscriptionsPage').then((module) => ({ default: module.AdminSubscriptionsPage })));
+const AdminPromotionsPage = lazy(() => import('./pages/admin/AdminPromotionsPage').then((module) => ({ default: module.AdminPromotionsPage })));
+const AdminNotificationsPage = lazy(() => import('./pages/admin/AdminNotificationsPage').then((module) => ({ default: module.AdminNotificationsPage })));
+const AdminSupportPage = lazy(() => import('./pages/admin/AdminSupportPage').then((module) => ({ default: module.AdminSupportPage })));
+const AdminCheckoutDisputesPage = lazy(() => import('./pages/admin/AdminCheckoutDisputesPage').then((module) => ({ default: module.AdminCheckoutDisputesPage })));
+const AdminAuditPage = lazy(() => import('./pages/admin/AdminAuditPage').then((module) => ({ default: module.AdminAuditPage })));
+const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage').then((module) => ({ default: module.AdminProfilePage })));
+const AdminMorePage = lazy(() => import('./pages/admin/AdminMorePage').then((module) => ({ default: module.AdminMorePage })));
+const ConnectEventsPage = lazy(() => import('./pages/shared/ConnectEventsPage').then((module) => ({ default: module.ConnectEventsPage })));
+const AdminStartupEvents = lazy(() => import('./features/startup-events/AdminStartupEvents').then((module) => ({ default: module.AdminStartupEvents })));
+const EventsExplore = lazy(() => import('./features/startup-events/EventsExplore').then((module) => ({ default: module.EventsExplore })));
+const LocalServicesPage = lazy(() => import('./pages/shared/LocalServicesPage').then((module) => ({ default: module.LocalServicesPage })));
+const ReferralPage = lazy(() => import('./pages/shared/ReferralPage').then((module) => ({ default: module.ReferralPage })));
+const AdminReferralManagementPage = lazy(() => import('./pages/admin/AdminReferralManagementPage').then((module) => ({ default: module.AdminReferralManagementPage })));
+const MorePage = lazy(() => import('./pages/shared/MorePage').then((module) => ({ default: module.MorePage })));
+const OwnerMoreRoute = lazy(() => import('./pages/shared/MorePage').then((module) => ({ default: module.OwnerMoreRoute })));
+const TenantExplorePage = lazy(() => import('./features/properties/TenantExplorePage').then((module) => ({ default: module.TenantExplorePage })));
+const TenantPgDetailsPage = lazy(() => import('./features/properties/TenantPgDetailsPage').then((module) => ({ default: module.TenantPgDetailsPage })));
+const OwnerPropertiesPage = lazy(() => import('./features/properties/OwnerPropertiesPage').then((module) => ({ default: module.OwnerPropertiesPage })));
+const OwnerPropertyDetailsPage = lazy(() => import('./features/properties/OwnerPropertyDetailsPage').then((module) => ({ default: module.OwnerPropertyDetailsPage })));
+const OwnerPropertyModulePage = lazy(() => import('./features/properties/OwnerPropertyModulePage').then((module) => ({ default: module.OwnerPropertyModulePage })));
+const OwnerPropertyEditPage = lazy(() => import('./features/properties/OwnerPropertyEditPage').then((module) => ({ default: module.OwnerPropertyEditPage })));
+const AdminPropertiesPage = lazy(() => import('./features/properties/AdminPropertiesPage').then((module) => ({ default: module.AdminPropertiesPage })));
 
-import { TenantHomePage } from './pages/tenant/TenantHomePage';
-import { TenantExplorePage } from './pages/tenant/TenantExplorePage';
-import { TenantMyPgPage } from './pages/tenant/TenantMyPgPage';
-import { TenantExpensesPage } from './pages/tenant/TenantExpensesPage';
-import { TenantProfilePage } from './pages/tenant/TenantProfilePage';
+const OwnerCustomizeDashboardPage = lazy(() => import('./pages/owner/OwnerFeaturePages').then((module) => ({ default: module.OwnerCustomizeDashboardPage })));
 
-import { OwnerDashboardPage } from './pages/owner/OwnerDashboardPage';
-import { OwnerPropertiesPage } from './pages/owner/OwnerPropertiesPage';
-import { OwnerPropertyDetailsPage } from './pages/owner/OwnerPropertyDetailsPage';
-import { OwnerVacanciesPage } from './pages/owner/OwnerVacanciesPage';
-import { OwnerTenantsPage } from './pages/owner/OwnerTenantsPage';
-import { OwnerFinancePage } from './pages/owner/OwnerFinancePage';
-import { OwnerMaintenancePage } from './pages/owner/OwnerMaintenancePage';
-import { OwnerTrackingPage } from './pages/owner/OwnerTrackingPage';
-import { OwnerReportsPage } from './pages/owner/OwnerReportsPage';
-import { OwnerReviewsPage } from './pages/owner/OwnerReviewsPage';
-import { OwnerProfilePage } from './pages/owner/OwnerProfilePage';
-import { OwnerMorePage } from './pages/owner/OwnerMorePage';
-
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { AdminPropertiesPage } from './pages/admin/AdminPropertiesPage';
-import { AdminApprovalsPage } from './pages/admin/AdminApprovalsPage';
-import { AdminUsersPage } from './pages/admin/AdminUsersPage';
-import { AdminInvitationsPage } from './pages/admin/AdminInvitationsPage';
-import { AdminDocumentsPage } from './pages/admin/AdminDocumentsPage';
-import { AdminSubscriptionsPage } from './pages/admin/AdminSubscriptionsPage';
-import { AdminPromotionsPage } from './pages/admin/AdminPromotionsPage';
-import { AdminNotificationsPage } from './pages/admin/AdminNotificationsPage';
-import { AdminSupportPage } from './pages/admin/AdminSupportPage';
-import { AdminAuditPage } from './pages/admin/AdminAuditPage';
-import { AdminProfilePage } from './pages/admin/AdminProfilePage';
-import { AdminMorePage } from './pages/admin/AdminMorePage';
-
-import { ConnectEventsPage } from './pages/shared/ConnectEventsPage';
-import { LocalServicesPage } from './pages/shared/LocalServicesPage';
-import { ReferralPage } from './pages/shared/ReferralPage';
-import { MorePage, OwnerMoreRoute } from './pages/shared/MorePage';
-import { TenantOnboardingPage } from './pages/owner/TenantOnboardingPage';
-import { TrackingAnalyticsPage } from './pages/owner/TrackingAnalyticsPage';
-import { TenantVisitorPassPage } from './pages/tenant/TenantVisitorPassPage';
-import { OwnerVisitorManagementPage } from './pages/owner/OwnerVisitorManagementPage';
-import { VisitorRequestPage } from './pages/shared/VisitorRequestPage';
-import { TenantPgDetailsPage } from './pages/tenant/TenantPgDetailsPage';
+const OnboardingDetailPage = lazy(() => import('./features/onboarding/OnboardingPages').then((module) => ({ default: module.OnboardingDetailPage })));
+const SecureTenantDocumentPage = lazy(() => import('./features/onboarding/SecureTenantDocumentPage').then(module => ({default:module.SecureTenantDocumentPage})));
+const TenantClaimStayPage = lazy(() => import('./features/onboarding/OnboardingPages').then((module) => ({ default: module.TenantClaimStayPage })));
+const TenantStayHistoryPage = lazy(() => import('./features/checkout/TenantStayHistoryPage').then((module) => ({ default: module.TenantStayHistoryPage })));
+const TenantReviewsPage = lazy(() => import('./features/reviews/TenantReviewsPage').then((module) => ({ default: module.TenantReviewsPage })));
+const TenantReviewComposerPage = lazy(() => import('./features/reviews/TenantReviewComposerPage').then((module) => ({ default: module.TenantReviewComposerPage })));
+const AdminReviewModerationPage = lazy(() => import('./features/reviews/AdminReviewModerationPage').then((module) => ({ default: module.AdminReviewModerationPage })));
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-       <PGFinderProvider>
-        <HashRouter>
+    <AuthProvider>
+      <NativeNotificationProvider>
+        <ThemeProvider>
+          <LocationProvider>
+          <HashRouter>
+          <TenantNavigationTracker/>
+          <Suspense fallback={<div role="status" className="min-h-40 p-6 text-sm text-[#64748B]">Loading page…</div>}>
           <Routes>
             {/* Public Routes */}
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<WelcomePage />} />
+            <Route path="/discover" element={<LazyPGFinderProvider><LandingPage /></LazyPGFinderProvider>} />
             <Route path="/auth" element={<AuthPage />} />
-            <Route path="/join/:propertyId" element={<JoinPropertyPage />} />
+            <Route path="/register" element={<AuthPage />} />
+            <Route path="/forgot-password" element={<AuthPage />} />
+            <Route path="/join/:propertyId" element={<LazyPGFinderProvider><JoinPropertyPage /></LazyPGFinderProvider>} />
+            <Route path="/join-pg/:token" element={<PropertyQrLandingPage />} />
             <Route path="/visitor-request/:requestId" element={<VisitorRequestPage />} />
 
             {/* Tenant Dashboard */}
-            <Route path="/tenant" element={<TenantLayout />}>
+            <Route path="/tenant" element={<RequireRole role="TENANT"><LazyPGFinderProvider><TenantLayout /></LazyPGFinderProvider></RequireRole>}>
               <Route index element={<Navigate to="home" replace />} />
-              <Route path="home" element={<RequireRole role="TENANT"><TenantHomePage /></RequireRole>} />
-              <Route path="explore" element={<TenantExplorePage />} />
+              <Route path="home" element={<TenantHomePage />} />
+              <Route path="explore" element={<EventsExplore />} />
               <Route path="explore/:propertyId" element={<TenantPgDetailsPage />} />
-              <Route path="events" element={<RequireRole role="TENANT"><ConnectEventsPage /></RequireRole>} />
-              <Route path="local" element={<RequireRole role="TENANT"><LocalServicesPage /></RequireRole>} />
-              <Route path="my-pg" element={<RequireRole role="TENANT"><TenantMyPgPage /></RequireRole>} />
-              <Route path="expenses" element={<RequireRole role="TENANT"><TenantExpensesPage /></RequireRole>} />
-              <Route path="profile" element={<RequireRole role="TENANT"><TenantAccountPage /></RequireRole>} />
-              <Route path="account-preferences" element={<RequireRole role="TENANT"><TenantProfilePage /></RequireRole>} />
-              <Route path="connect" element={<RequireRole role="TENANT"><TenantConnectPage /></RequireRole>} />
-              <Route path="settings" element={<RequireRole role="TENANT"><TenantSettingsPage /></RequireRole>} />
-              <Route path="language" element={<RequireRole role="TENANT"><TenantLanguagePage /></RequireRole>} />
-              <Route path="edit-profile" element={<RequireRole role="TENANT"><TenantEditProfilePage /></RequireRole>} />
-              <Route path="notifications" element={<RequireRole role="TENANT"><TenantNotificationsPage /></RequireRole>} />
-              <Route path="requests" element={<RequireRole role="TENANT"><TenantRequestsPage /></RequireRole>} />
-              <Route path="rewards" element={<RequireRole role="TENANT"><TenantRewardsPage /></RequireRole>} />
-              <Route path="support" element={<RequireRole role="TENANT"><TenantSupportPage /></RequireRole>} />
-              <Route path="maintenance" element={<RequireRole role="TENANT"><TenantMaintenancePage /></RequireRole>} />
-              <Route path="referrals" element={<RequireRole role="TENANT"><ReferralPage role="TENANT" /></RequireRole>} />
-              <Route path="more" element={<RequireRole role="TENANT"><MorePage role="TENANT" /></RequireRole>} />
-              <Route path="visitor-pass" element={<RequireRole role="TENANT"><TenantVisitorPassPage /></RequireRole>} />
+              <Route path="events" element={<ConnectEventsPage />} />
+              <Route path="local" element={<LocalServicesPage />} />
+              <Route path="my-pg" element={<TenantMyPgPage />} />
+              <Route path="food-menu" element={<TenantFoodMenuPage />} />
+              <Route path="rent" element={<TenantRentPage />} />
+              <Route path="complaints" element={<TenantComplaintsPage />} />
+              <Route path="notices" element={<TenantNoticeStream />} />
+              <Route path="parcels" element={<TenantNoticeStream parcels />} />
+              <Route path="documents" element={<TenantDocumentsRoute />} />
+              <Route path="pg-rules" element={<TenantRulesPage />} />
+              <Route path="expenses" element={<TenantExpensesPage />} />
+              <Route path="profile" element={<TenantAccountPage />} />
+              <Route path="account-preferences" element={<TenantProfilePage />} />
+              <Route path="connect" element={<ConnectEventsPage heading="Connects" subtitle="Startup Events & Community" />} />
+              <Route path="settings" element={<TenantSettingsPage />} />
+              <Route path="language" element={<TenantLanguagePage />} />
+              <Route path="edit-profile" element={<TenantEditProfilePage />} />
+              <Route path="notifications" element={<TenantNotificationsPage />} />
+              <Route path="requests" element={<TenantRequestsPage />} />
+              <Route path="requests/transfers/:requestId" element={<TransferRequestDetail />} />
+              <Route path="requests/stay-conversion" element={<StayTypeConversionRequestsPage owner={false} />} />
+              <Route path="requests/stay-conversion/:requestId" element={<StayTypeConversionDetailPage owner={false} />} />
+              <Route path="requests/:onboardingId" element={<OnboardingDetailPage owner={false} />} />
+              <Route path="claim-stay" element={<TenantClaimStayPage />} />
+              <Route path="stay-history" element={<TenantStayHistoryPage />} />
+              <Route path="reviews" element={<TenantReviewsPage />} />
+              <Route path="reviews/:propertyId" element={<TenantReviewComposerPage />} />
+              <Route path="rewards" element={<TenantRewardsPage />} />
+              <Route path="support" element={<TenantSupportPage />} />
+              <Route path="maintenance" element={<Navigate to="/tenant/complaints?category=Room%20Maintenance" replace />} />
+              <Route path="referrals" element={<ReferralPage role="TENANT" />} />
+              <Route path="more" element={<MorePage role="TENANT" />} />
+              <Route path="visitor-pass" element={<TenantVisitorPassPage />} />
             </Route>
 
             {/* PG Owner Dashboard */}
-            <Route path="/owner" element={<RequireRole role="PG_OWNER"><DashboardShell role="PG_OWNER" /></RequireRole>}>
+            <Route path="/owner" element={<RequireRole role="PG_OWNER"><LazyPGFinderProvider><DashboardShell role="PG_OWNER" /></LazyPGFinderProvider></RequireRole>}>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<OwnerDashboardPage />} />
+              <Route path="customize-dashboard" element={<OwnerCustomizeDashboardPage />} />
               <Route path="properties" element={<OwnerPropertiesPage />} />
+              <Route path="properties/:propertyId/modules/:section" element={<OwnerPropertyModulePage />} />
+              <Route path="properties/:propertyId/edit" element={<OwnerPropertyEditPage />} />
               <Route path="properties/:propertyId" element={<OwnerPropertyDetailsPage />} />
-              <Route path="vacancies" element={<OwnerVacanciesPage />} />
-              <Route path="floors" element={<OwnerVacanciesPage />} />
-              <Route path="floors-beds" element={<OwnerVacanciesPage />} />
-              <Route path="floors-beds/:propertyId" element={<OwnerVacanciesPage />} />
-              <Route path="floors-beds/:propertyId/:floorId" element={<OwnerVacanciesPage />} />
-              <Route path="floors-beds/:propertyId/:floorId/:roomId" element={<OwnerVacanciesPage />} />
+              <Route path="vacancies" element={<OwnerManageBedsPage />} />
+              <Route path="floors" element={<OwnerManageBedsPage />} />
+              <Route path="floors-beds" element={<OwnerManageBedsPage />} />
+              <Route path="floors-beds/:propertyId" element={<OwnerManageBedsPage />} />
+              <Route path="floors-beds/:propertyId/:floorId" element={<OwnerManageBedsPage />} />
+              <Route path="floors-beds/:propertyId/:floorId/:roomId" element={<OwnerManageBedsPage />} />
               <Route path="rooms-beds" element={<Navigate to="/owner/floors-beds" replace />} />
               <Route path="tenants" element={<OwnerTenantsPage />} />
-              <Route path="tenant-onboarding" element={<TenantOnboardingPage />} />
-              <Route path="tenant-onboarding/add" element={<TenantOnboardingPage />} />
+              <Route path="tenants/:onboardingId" element={<OnboardingDetailPage owner />} />
+              <Route path="tenants/:onboardingId/documents/:documentId" element={<SecureTenantDocumentPage />} />
+              <Route path="tenant-transfers" element={<TransferRequests owner />} />
+              <Route path="tenant-transfers/:requestId" element={<TransferRequestDetail owner />} />
+              <Route path="stay-conversions" element={<StayTypeConversionRequestsPage owner />} />
+              <Route path="stay-conversions/:requestId" element={<StayTypeConversionDetailPage owner />} />
+              <Route path="tenant-onboarding" element={<OwnerTenantManagementPage />} />
+              <Route path="tenant-onboarding/add" element={<OwnerTenantManagementPage />} />
+              <Route path="tenant-onboarding/:onboardingId" element={<OwnerTenantDetailPage />} />
               <Route path="finance" element={<OwnerFinancePage />} />
+              <Route path="payment-history" element={<OwnerPaymentHistoryPage />} />
+              <Route path="rent/tenants/:stayId" element={<RentTenantDetailsPage />} />
               <Route path="expenses" element={<OwnerFinancePage />} />
               <Route path="maintenance" element={<OwnerMaintenancePage />} />
               <Route path="rules" element={<OwnerMaintenancePage />} />
@@ -121,6 +189,7 @@ export default function App() {
               <Route path="reviews" element={<OwnerReviewsPage />} />
               <Route path="profile" element={<OwnerProfilePage />} />
               <Route path="referrals" element={<ReferralPage role="PG_OWNER" />} />
+              <Route path="explore" element={<EventsExplore />} />
               <Route path="events" element={<ConnectEventsPage />} />
               <Route path="local" element={<LocalServicesPage />} />
               <Route path="more" element={<OwnerMoreRoute />} />
@@ -128,20 +197,25 @@ export default function App() {
             </Route>
 
             {/* Super Admin Dashboard */}
-            <Route path="/admin" element={<RequireRole role="SUPER_ADMIN"><DashboardShell role="SUPER_ADMIN" /></RequireRole>}>
+            <Route path="/admin" element={<RequireRole role="SUPER_ADMIN" superAdminOnly><LazyPGFinderProvider><DashboardShell role="SUPER_ADMIN" /></LazyPGFinderProvider></RequireRole>}>
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<AdminDashboardPage />} />
+              <Route path="startup-events" element={<AdminStartupEvents />} />
               <Route path="properties" element={<AdminPropertiesPage />} />
-              <Route path="approvals" element={<AdminApprovalsPage />} />
-              <Route path="locations" element={<AdminApprovalsPage forcedTab="location" />} />
+              <Route path="approvals" element={<AdminPropertiesPage />} />
+              <Route path="locations" element={<AdminPropertiesPage forcedTab="location" />} />
               <Route path="documents" element={<AdminDocumentsPage />} />
               <Route path="users" element={<AdminUsersPage />} />
-              <Route path="invitations" element={<RequireRole role="SUPER_ADMIN" superAdminOnly><AdminInvitationsPage /></RequireRole>} />
+              <Route path="referrals" element={<AdminReferralManagementPage />} />
+              <Route path="invitations" element={<AdminInvitationsPage />} />
               <Route path="subscriptions" element={<AdminSubscriptionsPage />} />
               <Route path="featured" element={<AdminPromotionsPage forcedSection="featured" />} />
               <Route path="local-ads" element={<AdminPromotionsPage forcedSection="local-ads" />} />
               <Route path="notifications" element={<AdminNotificationsPage />} />
               <Route path="support" element={<AdminSupportPage />} />
+              <Route path="checkout-disputes" element={<AdminCheckoutDisputesPage />} />
+              <Route path="reviews" element={<AdminReviewModerationPage />} />
+              <Route path="reviews-ratings" element={<AdminReviewModerationPage />} />
               <Route path="audit" element={<AdminAuditPage />} />
               <Route path="profile" element={<AdminProfilePage />} />
               <Route path="more" element={<AdminMorePage />} />
@@ -149,9 +223,11 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </HashRouter>
-       </PGFinderProvider>
-      </AuthProvider>
-    </ThemeProvider>
+          </Suspense>
+          </HashRouter>
+          </LocationProvider>
+        </ThemeProvider>
+      </NativeNotificationProvider>
+    </AuthProvider>
   );
 }
