@@ -54,6 +54,11 @@ export interface RentCard {
 }
 
 export interface RentCardV2 {
+  primary_status?: string;
+  stay_type_effective_date?: string | null;
+  actual_checkout_date?: string | null;
+  due_soon_days?: number;
+  deadline_invoice_number?: string | null;
   stay_id: string;
   onboarding_id: string;
   property_id: string;
@@ -167,7 +172,16 @@ export interface RentSummary {
   collectionPercentage: number;
 }
 
+export interface RentFilterFacets {
+  floors: Array<{ id: string; name: string }>;
+  rooms: Array<{ id: string; name: string; floorId: string | null }>;
+}
+
 export interface RentSummaryV2 {
+  status_contract_version?: number;
+  unpaid_tenant_count?: number;
+  active_tenant_count?: number;
+  not_invoiced_tenant_count?: number;
   expected_rent: number;
   original_expected_rent?: number;
   adjustment_debit?: number;
@@ -569,7 +583,7 @@ export const rentCardsV2 = (
     offset?: number;
     includeEnded?: boolean;
   } = {},
-) => rentRpc<{ items: RentCardV2[]; total: number; counts: Record<string, number> }>('rent_collection_cards_v2', {
+) => rentRpc<{ items: RentCardV2[]; total: number; counts: Record<string, number>; facets?: RentFilterFacets }>('rent_collection_cards_v2', {
   p_property_id: propertyId,
   p_period_start: periodStart,
   p_period_end: periodEnd,

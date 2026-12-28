@@ -4,15 +4,15 @@ import {
   CalendarDays, Camera, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download,
   Eye, History, Search, Settings2, Upload, Wallet, Filter, X, LayoutGrid, Table2,
   CircleCheck, CircleAlert, Layers3, Landmark, CreditCard, Banknote, ReceiptText,
-  Building2, MoreVertical, Pencil, Copy,
+  Building2, MoreVertical, Pencil, Copy, Users, Flag, CircleDashed,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { AnimatedCounter, Skeleton, SplitBlurText } from '../../components/ui/AnimationAndSkeleton';
+import { Skeleton, SplitBlurText } from '../../components/ui/AnimationAndSkeleton';
 import { CurrentRentDisplay } from '../../components/ui/CurrentRentDisplay';
 import { useOwnerDashboard } from '../../pages/owner/useOwnerDashboard';
 import { exportRowsToCsv, formatINR } from '../../utils/formatters';
 import {
-  BillingSettings, PaymentHistoryPage as PaymentHistoryResponse, PaymentHistoryV2Row, PaymentMethod, RentCardV2, RentSummaryV2,
+  BillingSettings, PaymentHistoryPage as PaymentHistoryResponse, PaymentHistoryV2Row, PaymentMethod, RentCardV2, RentSummaryV2, RentFilterFacets,
   commenceBilling, generateEligibleInvoices, getBillingSettings,
   paymentHistoryV2, previewPayment, previewBillingAgreement, receiptDetailsV2,
   recordPayment, rentCardsV2, rentSummaryV2, saveBillingSettings,
@@ -23,6 +23,7 @@ import { PaymentProofCamera } from './PaymentProofCamera';
 import { downloadPaymentReceipt, PaymentCorrectionDialog, PaymentDetailsDialog } from './PaymentHistoryDialogs';
 import { useFinanceActionPage } from './useFinanceActionPage';
 import './RentManagementPage.css';
+import { primaryRentStatus, rentDeadlineText, rentDate } from './rentPresentation';
 
 const RentTenantDetailsOverlay = React.lazy(() =>
   import('./RentTenantDetailsPage').then((module) => ({ default: module.RentTenantDetailsPage })),
@@ -65,29 +66,17 @@ const monthRange = (month: string) => {
   };
 };
 
-const countdownText = (card: RentCardV2) => {
-  if (card.payment_state === 'PAID' && card.last_payment_date) return `Paid on ${card.last_payment_date}`;
-  if (card.deadline_state === 'OVERDUE') return `Overdue by ${card.overdue_days} day${card.overdue_days === 1 ? '' : 's'}`;
-  if (card.deadline_state === 'DEADLINE_TODAY') return 'Payment deadline today';
-  if (card.deadline_state === 'DUE_TODAY') return 'Collect rent today';
-  if (card.deadline_state === 'WITHIN_GRACE_PERIOD') return `Grace period — ${card.grace_days_remaining} day${card.grace_days_remaining === 1 ? '' : 's'} remaining`;
-  if (card.deadline_state === 'DUE_SOON') return `Due ${card.oldest_unpaid_due} — collect in ${card.days_until_due} day${card.days_until_due === 1 ? '' : 's'}`;
-  if (card.deadline_state === 'UPCOMING' && card.days_until_next_billing !== null) return `Next rent in ${card.days_until_next_billing} day${card.days_until_next_billing === 1 ? '' : 's'}`;
-  if (card.stay_type === 'DAILY' && card.checkout_remaining_days !== null) return `Checkout in ${card.checkout_remaining_days} day${card.checkout_remaining_days === 1 ? '' : 's'}`;
-  return 'No deadline available';
-};
-
 export function RentManagementPage({ historyOnly = false }: { historyOnly?: boolean } = {}) {
   const dashboard = useOwnerDashboard(true);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const propertyId = dashboard.selected?.id;
-  const [month, setMonth] = useState(indianDate().slice(0, 7));
+  const [month, setMonth] = useState(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('month') || '') ? params.get('month')! : indianDate().slice(0, 7));
   const range = useMemo(() => monthRange(month), [month]);
   const [tab, setTab] = useState<'collection' | 'history'>(() => historyOnly || params.get('tab') === 'history' ? 'history' : 'collection');
   const [summary, setSummary] = useState<RentSummaryV2 | null>(null);
   const [cards, setCards] = useState<RentCardV2[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [rentFacets, setRentFacets] = useState<RentFilterFacets>({ floors: [], rooms: [] });
   const [totalCards, setTotalCards] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
@@ -197,18 +186,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
     propertyId, range.start, range.end, search, status, stayType, floorId, roomId,
     billingModel, dueStart, dueEnd, includeEnded, refresh,
   ]);
-  const roomOptions = useMemo(() => {
-    const options = new Map<string, { id: string; name: string }>();
-    cards.forEach((card) => {
-      if (card.room_id && (!floorId || card.floor_id === floorId) && !options.has(card.room_id)) {
-        options.set(card.room_id, {
-          id: card.room_id,
-          name: card.room_number || card.room_name || card.room_id,
-        });
-      }
-    });
-    return [...options.values()];
-  }, [cards, floorId]);
+  const roomOptions = rentFacets.rooms.filter(room => !floorId || room.floorId === floorId);
 
   useEffect(() => {
     setRentPage(0);
@@ -265,6 +243,8 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
     if (!propertyId) return;
     let active = true;
     setLoading(true);
+    setSummary(null);
+    setCards([]);
     setError('');
     const includeEnded = month < indianDate().slice(0, 7);
     const timer = window.setTimeout(() => {
@@ -280,7 +260,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
         if (!active) return;
         setSummary(summaryResult);
         setCards(cardsResult.items);
-        setCounts(cardsResult.counts);
+        setRentFacets(cardsResult.facets ?? { floors: [], rooms: [] });
         setTotalCards(cardsResult.total);
         setRentPage((current) => Math.min(current, Math.max(0, Math.ceil(cardsResult.total / 10) - 1)));
       }).catch((reason: unknown) => {
@@ -336,6 +316,9 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
 
   const selectProperty = (id: string) => {
     dashboard.select(id);
+    setFloorId('');
+    setRoomId('');
+    setRentPage(0);
     const next = new URLSearchParams(params);
     next.set('propertyId', id);
     setParams(next);
@@ -346,6 +329,12 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
     const next = new URLSearchParams(params);
     if (nextTab === 'history') next.set('tab', 'history');
     else next.delete('tab');
+    if (historyOnly && nextTab === 'collection') {
+      next.set('month', month);
+      if (propertyId) next.set('propertyId', propertyId);
+      navigate(`/owner/finance?${next.toString()}`);
+      return;
+    }
     setParams(next);
   };
 
@@ -568,6 +557,8 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
   };
 
   if (!propertyId && !historyOnly) {
+    if (dashboard.loading) return <div className="p-4" role="status" aria-label="Loading properties"><Skeleton className="h-16 w-full" /></div>;
+    if (dashboard.error) return <div role="alert" className="p-4">{dashboard.error}<button onClick={dashboard.retry}>Retry</button></div>;
     return <div className="p-4 text-sm text-[#64748B]">Add and approve a property to manage rent.</div>;
   }
 
@@ -577,7 +568,8 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
         <div className="flex items-center gap-2">
           <button aria-label="Back" onClick={() => navigate(-1)} className="rent-finance-back p-2"><ChevronLeft /></button>
           <div>
-            <h1 className="text-xl font-bold">Finance</h1>
+            <small>Finance</small><h1 className="text-xl font-bold"><Wallet size={22} /> {historyOnly || tab === 'history' ? 'Payment History' : 'Rent Collection'}</h1>
+            <p>Collect rent, track payments and manage billing</p>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -597,14 +589,16 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
       <div className="rent-finance-select-row mb-3">
         {propertyId && <label>
           <Building2 size={17} />
-          <select value={propertyId} onChange={(event) => selectProperty(event.target.value)} aria-label="Property">
+          <span className="rent-property-label"><select value={propertyId} onChange={(event) => { if (event.target.value === '__next__') dashboard.setPage(page => page + 1); else if (event.target.value === '__previous__') dashboard.setPage(page => Math.max(0, page - 1)); else selectProperty(event.target.value); }} aria-label="Property">
             {dashboard.approved.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
-          </select>
+            {dashboard.page > 0 && <option value="__previous__">Previous properties</option>}
+            {(dashboard.page + 1) * 20 < dashboard.total && <option value="__next__">More properties</option>}
+          </select><small>{dashboard.selected?.code}</small></span>
           <ChevronRight size={16} className="rent-finance-select-chevron" />
         </label>}
         <label>
           <CalendarDays size={17} />
-          <input type="month" value={month} onChange={(event) => { setMonth(event.target.value); setRentPage(0); }} aria-label="Month and year" />
+          <input type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); setRentPage(0); }} aria-label="Month and year" />
           <ChevronRight size={16} className="rent-finance-select-chevron" />
         </label>
       </div>
@@ -614,56 +608,42 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
       {historyOnly && dashboard.loading && <div role="status" aria-label="Loading properties" className="mb-4 h-20 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-700" />}
       {historyOnly && dashboard.error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{dashboard.error}<button type="button" onClick={dashboard.retry} className="ml-3 underline">Retry</button></div>}
       {!propertyId && historyOnly && !dashboard.loading && !dashboard.error && <div role="status" className="mb-4 rounded-xl border bg-white p-4 text-sm text-[#64748B]">No approved properties are available for payment history.</div>}
-      {!historyOnly && summary && (
-        <section className="rent-finance-summary">
-          <div className="rent-finance-summary-top">
-            <div className="rent-finance-issued">
-              <span className="rent-finance-coin">₹</span>
-              <div>
-                <p>Issued Rent ({monthLabel(month)})</p>
-                <strong><AnimatedCounter value={summary.expected_rent} format={formatINR} /></strong>
-              </div>
-            </div>
-            <div className="rent-finance-collected">
-              <span>Collected</span>
-              <strong><AnimatedCounter value={summary.allocated_rent} format={formatINR} /> <small>({summary.collection_percentage}%)</small></strong>
-            </div>
-          </div>
-          <div className="rent-finance-progress" aria-label={`${summary.collection_percentage}% rent collected`}>
-            <span style={{ width: `${Math.min(100, Math.max(0, summary.collection_percentage))}%` }} />
-          </div>
-          <div className="rent-finance-status-grid">
-            <button type="button" onClick={() => setStatus(status === 'PAID' ? 'ALL' : 'PAID')} className={status === 'PAID' ? 'active' : ''}>
-              <CircleCheck size={21} /><strong>{summary.paid_tenant_count}</strong><span>Paid</span>
-            </button>
-            <button type="button" onClick={() => setStatus(status === 'DUE' ? 'ALL' : 'DUE')} className={status === 'DUE' ? 'active' : ''}>
-              <Clock3 size={21} /><strong>{summary.due_soon_tenant_count}</strong><span>Due Soon</span>
-            </button>
-            <button type="button" onClick={() => setStatus(status === 'OVERDUE' ? 'ALL' : 'OVERDUE')} className={status === 'OVERDUE' ? 'active' : ''}>
-              <CircleAlert size={21} /><strong>{summary.overdue_tenant_count}</strong><span>Overdue</span>
-            </button>
-            <button type="button" onClick={() => setStatus(status === 'PARTIAL' ? 'ALL' : 'PARTIAL')} className={status === 'PARTIAL' ? 'active' : ''}>
-              <Layers3 size={21} /><strong>{summary.partial_tenant_count}</strong><span>Partial</span>
-            </button>
-          </div>
+      {!historyOnly && tab === 'collection' && loading && <div className="rent-summary-loading" role="status" aria-label="Loading rent summary">
+        <div className="rent-kpi-grid">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
+        <Skeleton className="h-20 rounded-xl" /><Skeleton className="h-20 rounded-xl" />
+      </div>}
+      {!historyOnly && tab === 'collection' && summary && !error && !loading && <>
+        <section className="rent-kpi-grid" aria-label="Rent summary">
+          {[
+            { label: 'Issued Rent', value: formatINR(summary.expected_rent), tone: 'issued', icon: <ReceiptText size={18} /> },
+            { label: 'Collected', value: formatINR(summary.allocated_rent), tone: 'collected', icon: <CircleCheck size={18} />, extra: `${summary.collection_percentage}%` },
+            { label: 'Outstanding', value: formatINR(summary.outstanding_rent), tone: 'outstanding', icon: <Wallet size={18} /> },
+            { label: 'Active Tenants', value: summary.active_tenant_count ?? '\u2014', tone: 'tenants', icon: <Users size={18} /> },
+          ].map(item => <div className={`rent-kpi ${item.tone}`} key={item.label}><span>{item.icon}{item.label}</span><strong>{item.value}</strong>{item.extra && <small>{item.extra}</small>}</div>)}
         </section>
-      )}
-
-      {!historyOnly && summary && (
-        <button type="button" className="rent-finance-outstanding" onClick={() => setStatus(status === 'OUTSTANDING' ? 'ALL' : 'OUTSTANDING')}>
-          <span className="rent-finance-outstanding-icon"><Wallet size={21} /></span>
-          <span><small>Outstanding Amount</small><strong>{formatINR(summary.total_outstanding)}</strong></span>
-          <ChevronRight size={20} />
-        </button>
-      )}
-
+        {summary.status_contract_version !== 1 && <p role="status" className="rent-contract-notice">Payment status counts are temporarily unavailable. Please contact your administrator.</p>}
+        <section className="rent-finance-status-grid" aria-label="Filter by primary payment status">
+          {[
+            ['PAID', 'Paid', summary.paid_tenant_count, <CircleCheck size={16} />],
+            ['DUE', 'Due Soon', summary.due_soon_tenant_count, <Clock3 size={16} />],
+            ['OVERDUE', 'Overdue', summary.overdue_tenant_count, <CircleAlert size={16} />],
+            ['PARTIAL', 'Partial', summary.partial_tenant_count, <Layers3 size={16} />],
+            ['UNPAID', 'Unpaid', summary.unpaid_tenant_count, <CircleDashed size={16} />],
+          ].map(([key, label, count, icon]) => <button key={String(key)} type="button" aria-pressed={status === key} disabled={summary.status_contract_version !== 1} onClick={() => setStatus(status === key ? 'ALL' : String(key))} className={status === key ? 'active' : ''}>{icon}<strong>{summary.status_contract_version === 1 ? count ?? '\u2014' : '\u2014'}</strong><span>{label}</span></button>)}
+        </section>
+        <section className="rent-progress-card" aria-label="Collection progress">
+          <div><strong>Collection Progress</strong><b>{summary.collection_percentage}%</b></div>
+          <div className="rent-finance-progress" role="progressbar" aria-label="Rent collected" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, summary.collection_percentage))}><span style={{ width: `${Math.min(100, Math.max(0, summary.collection_percentage))}%` }} /></div>
+          <p>{formatINR(summary.allocated_rent)} collected of {formatINR(summary.expected_rent)} issued</p>
+        </section>
+      </>}
 
       {!historyOnly && tab === 'collection' ? (
         <>
           <div className="rent-finance-search-row" data-rent-cards>
             <label className="rent-finance-search">
               <Search size={17} />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tenant or room" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search tenants by name, room or bed" placeholder="Search tenant (name, room, bed)..." />
             </label>
             <button type="button" aria-label="Open rent filters" onClick={() => setFiltersOpen(true)} className="rent-finance-icon-button">
               <Filter size={18} />
@@ -673,24 +653,25 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
               {rentView === 'cards' ? <Table2 size={18} /> : <LayoutGrid size={18} />}
             </button>
           </div>
+          {status !== 'ALL' && <button className="rent-clear-filter" onClick={() => setStatus('ALL')}><X size={14} /> Clear status filter</button>}
           {loading && (
             <div className={rentView === 'cards' ? 'rent-finance-card-list' : 'rent-finance-table-wrap'} role="status" aria-label="Loading rent records">
               {[0, 1, 2].map((item) => <div key={item} className="rent-finance-skeleton" />)}
             </div>
           )}
-          {!loading && cards.length === 0 && (
-            <div className="rounded-2xl border bg-white p-6 text-center">
+          {!loading && !error && cards.length === 0 && (
+            <div className="rent-empty-state rounded-2xl border p-6 text-center">
               <Wallet className="mx-auto mb-2" />
-              <p>No rent records for this period.</p>
-              <button onClick={generate} className="mt-3 rounded-xl bg-[#047857] px-4 py-2 text-white">Generate invoices</button>
+              <p>{search ? 'No search results.' : status !== 'ALL' || stayType || floorId || roomId || billingModel || dueStart || dueEnd ? 'No tenants matching filters.' : summary?.active_tenant_count === 0 ? 'No active tenants.' : 'No invoices for the selected period.'}</p>
+              <button onClick={generate} className="rent-generate-empty mt-3 rounded-xl px-4 py-2 text-white">Generate invoices</button>
             </div>
           )}
           {!loading && rentView === 'cards' && (
             <div className="rent-finance-card-list">
               {cards.map((card, index) => {
-                const paid = card.payment_state === 'PAID';
-                const overdue = card.deadline_state === 'OVERDUE';
-                const dueSoon = card.deadline_state === 'DUE_SOON' || card.deadline_state === 'WITHIN_GRACE_PERIOD';
+                const paid = primaryRentStatus(card) === 'PAID';
+                const overdue = primaryRentStatus(card) === 'OVERDUE';
+                const dueSoon = primaryRentStatus(card) === 'DUE';
                 const statusClass = paid ? 'paid' : overdue ? 'overdue' : dueSoon ? 'due' : card.payment_state === 'PARTIAL' ? 'partial' : 'neutral';
                 return (
                   <article key={card.stay_id} className={`rent-finance-tenant-card ${statusClass}`} style={{ '--rent-card-delay': `${Math.min(index, 9) * 45}ms` } as React.CSSProperties}>
@@ -698,27 +679,34 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
                       <TenantAvatar mediaId={card.photo_media_id} name={card.tenant_name} />
                       <div className="rent-finance-tenant-name">
                         <strong>{card.tenant_name}</strong>
-                        <p>Room {card.room_number || '—'} · Bed {card.bed_label || '—'} · {card.stay_type === 'DAILY' ? 'Daily' : 'Monthly'}</p>
+                        <p>Room {card.room_number || "\u2014"} &middot; Bed {card.bed_code || card.bed_label || "\u2014"}</p>
                       </div>
-                      <span className={`rent-finance-status ${statusClass}`}>{paid ? 'Paid' : overdue ? 'Overdue' : dueSoon ? 'Due soon' : card.payment_state === 'PARTIAL' ? 'Partial' : 'Unpaid'}</span>
+                      <span className={`rent-finance-status ${statusClass}`}>{card.billing_state && card.total_outstanding <= 0 ? 'Not issued' : paid ? 'Paid' : overdue ? 'Overdue' : dueSoon ? 'Due soon' : card.payment_state === 'PARTIAL' ? 'Partial' : 'Unpaid'}</span>
                     </div>
                     <div className="rent-finance-current-rent">
-                      <span>Current agreed rent</span>
+                      <span className="rent-stay-pill">{card.stay_type === 'DAILY' ? 'Daily Stay' : 'Monthly Stay'}</span><span className="sr-only">Current agreed rent</span>
                       <CurrentRentDisplay baseRent={card.base_rent} agreedRent={card.agreed_rent} stayType={card.stay_type} />
                     </div>
                     <div className="rent-finance-card-financials">
                       <div><span>Total Rent</span><strong>{formatINR(card.period_rent)}</strong></div>
                       <div><span>Paid</span><strong className="green">{formatINR(card.period_paid)}</strong></div>
-                      <div><span>Balance</span><strong className="red">{formatINR(card.period_outstanding)}</strong></div>
+                      <div><span>Balance</span><strong className={card.period_outstanding > 0 ? "red" : "green"}>{formatINR(card.period_outstanding)}</strong></div>
                     </div>
-                    <p className="rent-finance-card-date"><Clock3 size={15} /> {countdownText(card)}</p>
+                    <div className="rent-card-timeline">
+                      <span><CalendarDays size={14} /> Due<strong>{rentDate(card.total_outstanding > 0 ? card.oldest_unpaid_due : card.original_due_date)}</strong></span>
+                      <span><Flag size={14} /> Final<strong>{rentDate(card.total_outstanding > 0 ? card.oldest_unpaid_deadline : card.final_payment_deadline)}</strong></span>
+                      <span className="rent-deadline-message">{rentDeadlineText(card)}</span>
+                    </div>
+                    {card.deadline_invoice_number && card.total_outstanding > 0 && <p className="rent-finance-card-arrears">Deadline for {card.deadline_invoice_number}</p>}
+                    {card.stay_type === 'DAILY' && card.chargeable_days != null && <p className="rent-finance-card-arrears">Invoice {card.invoice_number}: {card.chargeable_days} chargeable days</p>}
+                    {card.stay_type === 'DAILY' && card.stay_status === 'ACTIVE' && card.checkout_overdue_days > 0 && <p className="rent-checkout-warning"><CircleAlert size={14} /> Checkout overdue by {card.checkout_overdue_days} days</p>}
                     {card.previous_arrears > 0 && <p className="rent-finance-card-arrears">Previous arrears: {formatINR(card.previous_arrears)}</p>}
                     {card.billing_state && <p className="rent-finance-card-arrears">No issued invoice yet. Unbilled rent is not included in the outstanding balance.</p>}
                     <div className="rent-finance-card-actions">
                       <button type="button" onClick={() => setDetailsSelection({ stayId: card.stay_id, propertyId: card.property_id, period: month })}>View Details</button>
                       {paid && card.unpaid_invoice_ids.length === 0 && card.total_outstanding <= 0
                         ? <button type="button" className="paid" disabled>Paid</button>
-                        : <button type="button" className="collect" onClick={() => void openCollect(card)}>Collect Rent</button>}
+                        : <button type="button" className="collect" onClick={() => void openCollect(card)}><Wallet size={15} /> Collect Rent</button>}
                     </div>
                   </article>
                 );
@@ -731,8 +719,8 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
                 <thead><tr><th>Tenant</th><th>Room / Bed</th><th>Current Agreed Rent</th><th>Period Rent</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
                   {cards.map((card) => {
-                    const paid = card.payment_state === 'PAID';
-                    const overdue = card.deadline_state === 'OVERDUE';
+                    const paid = primaryRentStatus(card) === 'PAID';
+                    const overdue = primaryRentStatus(card) === 'OVERDUE';
                     return (
                       <tr key={card.stay_id}>
                         <td><div className="rent-finance-table-tenant"><TenantAvatar mediaId={card.photo_media_id} name={card.tenant_name} /><strong>{card.tenant_name}</strong></div></td>
@@ -741,7 +729,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
                         <td>{formatINR(card.period_rent)}</td>
                         <td className="green">{formatINR(card.period_paid)}</td>
                         <td className="red">{formatINR(card.period_outstanding)}</td>
-                        <td><span className={`rent-finance-status ${paid ? 'paid' : overdue ? 'overdue' : card.payment_state === 'PARTIAL' ? 'partial' : 'neutral'}`}>{paid ? 'Paid' : overdue ? 'Overdue' : card.payment_state === 'PARTIAL' ? 'Partial' : 'Unpaid'}</span></td>
+                        <td><span className={`rent-finance-status ${paid ? 'paid' : overdue ? 'overdue' : card.payment_state === 'PARTIAL' ? 'partial' : 'neutral'}`}>{paid ? 'Paid' : overdue ? 'Overdue' : primaryRentStatus(card) === 'DUE' ? 'Due soon' : card.billing_state && card.total_outstanding <= 0 ? 'Not issued' : card.payment_state === 'PARTIAL' ? 'Partial' : 'Unpaid'}</span></td>
                         <td><div className="rent-finance-table-actions"><button type="button" onClick={() => setDetailsSelection({ stayId: card.stay_id, propertyId: card.property_id, period: month })}>View</button>{!(paid && card.unpaid_invoice_ids.length === 0) && <button type="button" onClick={() => void openCollect(card)}>Collect</button>}</div></td>
                       </tr>
                     );
@@ -914,7 +902,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
               ) : (
                 <>
                   <label>Payment status
-                    <select value={status} onChange={(event) => setStatus(event.target.value)}><option value="ALL">All</option><option value="PAID">Paid</option><option value="DUE">Due soon</option><option value="OVERDUE">Overdue</option><option value="PARTIAL">Partial</option><option value="OUTSTANDING">Outstanding</option></select>
+                    <select value={status} onChange={(event) => setStatus(event.target.value)}><option value="ALL">All</option><option value="PAID">Paid</option><option value="DUE">Due soon</option><option value="OVERDUE">Overdue</option><option value="PARTIAL">Partial</option><option value="UNPAID">Unpaid</option><option value="NOT_INVOICED">Rent not issued</option><option value="BILLING_SETUP_REQUIRED">Billing setup required</option><option value="OUTSTANDING">Outstanding</option></select>
                   </label>
                   <label>Stay type
                     <select value={stayType} onChange={(event) => setStayType(event.target.value)}><option value="">All</option><option value="MONTHLY">Monthly</option><option value="DAILY">Daily</option></select>
@@ -923,7 +911,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
                     <select value={billingModel} onChange={(event) => setBillingModel(event.target.value)}><option value="">All</option><option value="MONTHLY_JOINING_DATE">Joining date</option><option value="MONTHLY_FIXED_DATE">Fixed date</option><option value="DAILY">Daily</option></select>
                   </label>
                   <label>Floor
-                    <select value={floorId} onChange={(event) => { setFloorId(event.target.value); setRoomId(''); }}><option value="">All floors</option>{Array.from(new Map(cards.filter((card) => card.floor_id).map((card) => [card.floor_id!, { id: card.floor_id!, name: card.floor_name || card.floor_id! }])).values()).map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}</select>
+                    <select value={floorId} onChange={(event) => { setFloorId(event.target.value); setRoomId(''); }}><option value="">All floors</option>{rentFacets.floors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}</select>
                   </label>
                   <label>Room
                     <select value={roomId} onChange={(event) => setRoomId(event.target.value)}><option value="">All rooms</option>{roomOptions.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select>
@@ -965,6 +953,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
           </div>
         }>
           <RentTenantDetailsOverlay
+            externalRefresh={refresh}
             stayId={detailsSelection.stayId}
             propertyId={detailsSelection.propertyId}
             period={detailsSelection.period}
@@ -1031,7 +1020,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
         onProofCleanupNotice={setNotice}
         onSaved={(result) => {
           setPaymentToCorrect(null);
-          setNotice(`Payment corrected. New receipt ${result.receiptNumber}; balance on affected invoices ${formatINR(Number(result.updatedOutstanding))}.`);
+          setNotice(`Payment corrected. New receipt ${result.receiptNumber}; balance on affected invoices ${formatINR(Number(result.updatedAffectedInvoiceOutstanding))}.`);
           setRefresh((value) => value + 1);
         }}
       />}

@@ -28,6 +28,7 @@ type RentTenantDetailsPageProps = {
   period?: string;
   onClose?: () => void;
   onFinancialChange?: () => void;
+  externalRefresh?: number;
 };
 
 function DetailRows({ items }: { items: Array<{ label: string; value: React.ReactNode; icon: React.ReactNode }> }) {
@@ -86,6 +87,7 @@ export function RentTenantDetailsPage({
   period: suppliedPeriod,
   onClose,
   onFinancialChange,
+  externalRefresh = 0,
 }: RentTenantDetailsPageProps = {}) {
   const navigate = useNavigate();
   const route = useParams();
@@ -190,7 +192,7 @@ export function RentTenantDetailsPage({
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Tenant details could not be loaded.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [propertyId, stayId, periodRange.start, periodRange.end, refresh]);
+  }, [propertyId, stayId, periodRange.start, periodRange.end, refresh, externalRefresh]);
 
   useEffect(() => {
     if (!propertyId || !stayId || tab !== 'history') return;
@@ -214,7 +216,7 @@ export function RentTenantDetailsPage({
       if (active) setError(reason instanceof Error ? reason.message : 'Tenant history could not be loaded.');
     }).finally(() => { if (active) setPaymentHistoryLoading(false); });
     return () => { active = false; };
-  }, [propertyId, stayId, tab, refresh, paymentHistoryKey]);
+  }, [propertyId, stayId, tab, refresh, paymentHistoryKey, externalRefresh]);
 
   const loadMoreTenantPayments = async () => {
     if (!propertyId || !stayId || paymentHistoryLoading || payments.length >= paymentTotal) return;
@@ -656,7 +658,7 @@ export function RentTenantDetailsPage({
         onProofCleanupNotice={setNotice}
         onSaved={(result) => {
           setPaymentToCorrect(null);
-          setNotice(`Payment corrected. New receipt ${result.receiptNumber}; balance on affected invoices ${formatINR(Number(result.updatedOutstanding))}.`);
+          setNotice(`Payment corrected. New receipt ${result.receiptNumber}; balance on affected invoices ${formatINR(Number(result.updatedAffectedInvoiceOutstanding))}.`);
           setRefresh((value) => value + 1);
           onFinancialChange?.();
         }}

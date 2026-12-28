@@ -880,3 +880,110 @@
   .rent-finance-action-backdrop *::before,
   .rent-finance-row-menu { animation:none!important;transition:none!important;scroll-behavior:auto!important; }
 }
+
+/* Rent collection: scoped mobile-first purple finance surface. */
+.rent-finance-page { --rent-primary:#6d28d9; --rent-border:#e2dfec; --rent-surface:#fff; --rent-muted:#64748b; background:#f8f7fc; color:#171329; padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+.dark .rent-finance-page { --rent-primary:#c4b5fd; --rent-border:#403953; --rent-surface:#1b1728; --rent-muted:#b5b0c5; background:#110e1c; color:#f5f3ff; }
+.rent-finance-page button:focus-visible,.rent-finance-page input:focus-visible,.rent-finance-page select:focus-visible { outline:2px solid var(--rent-primary); outline-offset:3px; }
+.rent-finance-header { background:linear-gradient(115deg,#7e22ce,#4c1d95); min-height:88px; }
+.rent-finance-header h1 { display:flex;align-items:center;gap:7px;font-size:22px;line-height:1.2; }
+.rent-finance-header small { font-size:11px;opacity:.85; }
+.rent-finance-header p { margin:4px 0 0;font-size:11px; }
+.rent-finance-back { width:32px; }
+.rent-finance-tabs { gap:4px;padding:4px;min-height:52px;border-color:var(--rent-border);background:#f3e8ff; }
+.rent-finance-tabs button.active { background:linear-gradient(110deg,#7e22ce,#4c1d95);box-shadow:none;color:#fff; }
+.rent-finance-select-row { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
+.rent-finance-select-row label { grid-template-columns:18px minmax(0,1fr) 12px;height:56px;border-color:var(--rent-border);color:var(--rent-primary); }
+.rent-finance-select-row input,.rent-finance-select-row select { font-size:12px; }
+.rent-property-label { display:grid; }
+.rent-property-label select { height:25px; }
+.rent-property-label small { overflow:hidden;text-overflow:ellipsis;font-size:10px;color:var(--rent-muted);white-space:nowrap; }
+.rent-finance-select-chevron { transform:rotate(90deg); }
+.rent-kpi-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px; }
+.rent-kpi { padding:12px;border:1px solid var(--rent-border);border-radius:14px;min-height:84px;box-shadow:0 2px 5px #17132904; }
+.rent-kpi > span { display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600; }
+.rent-kpi > span svg { padding:3px;box-sizing:content-box;border-radius:7px;background:#ffffff70; }
+.rent-kpi strong { display:inline-block;max-width:100%;overflow-wrap:anywhere;margin-top:7px;font-size:clamp(20px,5.4vw,24px);font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums; }
+.rent-kpi small { display:inline-block;font-size:10px;margin-left:5px; }
+.rent-kpi.issued { background:#f3e8ff;color:#4c1d95; }
+.rent-kpi.collected { background:#f0fdf4;color:#15803d; }
+.rent-kpi.outstanding { background:#fef2f2;color:#b91c1c; }
+.rent-kpi.tenants { background:#eff6ff;color:#1d4ed8; }
+.dark .rent-kpi.issued { background:#2e2047;color:#ddd6fe; }
+.dark .rent-kpi.collected { background:#142e24;color:#86efac; }
+.dark .rent-kpi.outstanding { background:#351e29;color:#fca5a5; }
+.dark .rent-kpi.tenants { background:#192943;color:#93c5fd; }
+.dark .rent-kpi > span svg { background:#ffffff0a; }
+.rent-finance-status-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:8px 0;border:1px solid var(--rent-border);border-radius:14px;background:var(--rent-surface);margin:0 0 12px; }
+.rent-finance-status-grid button { display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:66px;padding:2px;border:0;border-radius:0;background:transparent!important;box-shadow:none; }
+.rent-finance-status-grid button + button { border-left:1px solid var(--rent-border); }
+.rent-finance-status-grid button:nth-child(1) { color:#16a34a; }
+.rent-finance-status-grid button:nth-child(2) { color:#ea580c; }
+.rent-finance-status-grid button:nth-child(3) { color:#dc2626; }
+.rent-finance-status-grid button:nth-child(4) { color:#2563eb; }
+.rent-finance-status-grid button:nth-child(5) { color:#64748b; }
+.rent-finance-status-grid svg { border-radius:6px;background:color-mix(in srgb,currentColor 10%,transparent);padding:4px;box-sizing:content-box; }
+.rent-finance-status-grid button.active { box-shadow:inset 0 -3px currentColor;border-color:var(--rent-border); }
+.rent-finance-status-grid span { font-size:10px;color:var(--rent-muted); }
+.rent-finance-status-grid strong { font-size:17px;color:inherit;font-variant-numeric:tabular-nums; }
+.dark .rent-finance-status-grid button:nth-child(1) { color:#86efac; }
+.dark .rent-finance-status-grid button:nth-child(2) { color:#fdba74; }
+.dark .rent-finance-status-grid button:nth-child(3) { color:#fca5a5; }
+.dark .rent-finance-status-grid button:nth-child(4) { color:#93c5fd; }
+.dark .rent-finance-status-grid button:nth-child(5) { color:#cbd5e1; }
+.rent-progress-card { padding:12px;margin-bottom:12px;border:1px solid var(--rent-border);border-radius:14px;background:var(--rent-surface);font-size:12px; }
+.rent-progress-card > div:first-child { display:flex;justify-content:space-between;gap:8px; }
+.rent-progress-card b { color:#15803d; }
+.dark .rent-progress-card b { color:#86efac; }
+.rent-progress-card p { margin:7px 0 0;font-size:11px;color:var(--rent-muted); }
+.rent-progress-card .rent-finance-progress { height:6px;margin-top:9px;background:var(--rent-border); }
+.rent-finance-progress span { background:#16a34a; }
+.rent-summary-loading { display:grid;gap:12px;margin-bottom:12px; }
+.rent-summary-loading .rent-kpi-grid { margin:0; }
+.rent-clear-filter { display:flex;align-items:center;gap:5px;min-height:36px;color:var(--rent-primary);font-size:12px;margin-bottom:8px; }
+.rent-contract-notice { font-size:12px;color:var(--rent-muted); }
+.rent-finance-card-list { gap:12px; }
+.rent-finance-tenant-card { padding:12px;border-radius:14px;border-color:var(--rent-border);border-left-width:4px; }
+.rent-finance-tenant-card.due { border-left-color:#ea580c;background:#fff7ed; }
+.rent-finance-tenant-card.partial { border-left-color:#2563eb;background:#eff6ff; }
+.rent-finance-tenant-card.neutral { border-left-color:#94a3b8;background:#fff; }
+.dark .rent-finance-tenant-card.due { background:#352719; }
+.dark .rent-finance-tenant-card.partial { background:#192943; }
+.dark .rent-finance-tenant-card.neutral { background:var(--rent-surface); }
+.rent-finance-tenant-name strong { font-size:16px;overflow-wrap:anywhere; }
+.rent-finance-tenant-name p { color:var(--rent-muted);font-size:11px;overflow-wrap:anywhere; }
+.rent-finance-tenant-heading > span:first-child { border-radius:12px; }
+.rent-finance-status { white-space:normal;text-align:center;max-width:75px; }
+.rent-finance-status.due { background:#ffedd5;color:#9a3412; }
+.rent-finance-status.partial { background:#dbeafe;color:#1d4ed8; }
+.rent-finance-current-rent { display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;margin:9px 0;font-size:12px; }
+.rent-stay-pill { border-radius:6px;padding:3px 6px;background:#f3e8ff;color:#6d28d9;font-size:10px; }
+.dark .rent-stay-pill { background:#382654;color:#ddd6fe; }
+.rent-finance-card-financials { gap:5px; }
+.rent-finance-card-financials strong { font-size:clamp(17px,4.8vw,22px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums; }
+.rent-finance-card-financials span { font-size:11px;color:var(--rent-muted); }
+.rent-card-timeline { display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:7px;border-top:1px solid var(--rent-border);padding-top:10px;margin-top:10px;font-size:10px;color:var(--rent-muted); }
+.rent-card-timeline > span { display:flex;align-content:start;align-items:center;flex-wrap:wrap;gap:3px; }
+.rent-card-timeline strong { display:block;flex-basis:100%;font-size:11px;font-weight:600;color:inherit; }
+.rent-card-timeline .rent-deadline-message { font-size:11px;overflow-wrap:anywhere;color:inherit; }
+.rent-checkout-warning { display:flex;gap:5px;align-items:center;padding:6px;border-radius:6px;background:#fff7ed;color:#9a3412;font-size:11px; }
+.dark .rent-checkout-warning { background:#352719;color:#fdba74; }
+.rent-finance-card-actions { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+.rent-finance-card-actions button { display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border-color:var(--rent-primary);color:var(--rent-primary);background:var(--rent-surface);font-size:12px; }
+.rent-finance-card-actions button.collect { border-color:#6d28d9;background:linear-gradient(110deg,#7e22ce,#4c1d95);color:#fff; }
+.rent-finance-card-actions button.paid { background:#dcfce7;border-color:#bbf7d0;color:#166534; }
+.rent-finance-card-actions button:active:not(:disabled) { transform:scale(.98); }
+.rent-finance-page .green { color:#15803d; }
+.rent-finance-page .red { color:#b91c1c; }
+.dark .rent-finance-page .green { color:#86efac; }
+.dark .rent-finance-page .red { color:#fca5a5; }
+@media(min-width:900px) { .rent-kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } .rent-finance-card-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:430px) { .rent-finance-page { padding-left:12px!important;padding-right:12px!important; } }
+@media(prefers-reduced-motion:reduce) { .rent-finance-page * { animation:none!important;transition:none!important; } }
+
+.rent-finance-current-rent,.dark .rent-finance-current-rent { background:transparent;padding:0; }
+.rent-finance-current-rent > .rent-stay-pill { color:var(--rent-primary); }
+.rent-empty-state { background:var(--rent-surface);border-color:var(--rent-border); }
+.rent-generate-empty { background:#6d28d9; }
+.rent-finance-filter-footer button:last-child,.rent-finance-action-footer button:last-child { background:#6d28d9;border-color:#6d28d9; }
+.rent-finance-generate { color:#6d28d9;border-color:#6d28d9;background:#f3e8ff; }

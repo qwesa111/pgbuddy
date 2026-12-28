@@ -1,4 +1,4 @@
-const DEFAULT_PUBLIC_APP_URL = 'https://pgbuddys-285qo5krt-freelancer-ab73.vercel.app';
+const DEFAULT_PUBLIC_APP_URL = 'https://pgbuddys.vercel.app';
 
 export function normalizePublicAppUrl(value: string): string {
   let url: URL;
