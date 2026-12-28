@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown, Copy, Gift, Share2, Users } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext';
 import { AnimatedCounter, Skeleton, SplitBlurText } from '../../components/ui/AnimationAndSkeleton';
 import { getMyReferralHistory, getMyReferralSummary, type ReferralHistoryItem, type ReferralSummary } from '../../features/referrals/referralApi';
+import { publicAppUrl } from '../../lib/appUrl';
 
 export type ReferralRole = 'TENANT' | 'PG_OWNER';
 
@@ -48,7 +49,7 @@ export const ReferralPage: React.FC<{ role: ReferralRole }> = ({ role }) => {
   const referralUrl = useMemo(() => {
     if (!summary?.code) return '';
     const roleParam = role === 'TENANT' ? 'tenant' : 'owner';
-    return `${window.location.origin}${window.location.pathname}#/auth?mode=register&role=${roleParam}&ref=${encodeURIComponent(summary.code)}`;
+    return publicAppUrl(`/auth?mode=register&role=${roleParam}&ref=${encodeURIComponent(summary.code)}`);
   }, [role, summary?.code]);
 
   const referralMessage = `Hey! 👋\n\nI'm inviting you to join PG Buddy — your all-in-one platform for smarter PG living and management.\n\n🏠 Find your ideal PG\n💳 Manage rent and payments\n👥 Connect with PG owners and tenants\n🎁 Exciting referral rewards coming soon!\n\nJoin using my referral link:\n${referralUrl}\n\nMy referral code: ${summary?.code || ''}\n\nWelcome to the PG Buddy community! 💚`;

@@ -6,6 +6,7 @@ import { QrCode, ArrowLeft, Contact, Copy, Download, Send, Share2 } from 'lucide
 import { usePGFinder } from '../../context/PGFinderContext';
 import { ModalSheet } from '../../components/ui/Primitives';
 import { VisitorRelation, VisitorRequest } from '../../types/pgfinder';
+import { publicAppUrl } from '../../lib/appUrl';
 
 export const TenantVisitorPassPage: React.FC = () => {
   const navigate = useNavigate();
@@ -53,12 +54,12 @@ export const TenantVisitorPassPage: React.FC = () => {
   };
 
   const openQr = async (request: VisitorRequest) => {
-    const link = `${window.location.origin}${window.location.pathname}#/visitor-request/${request.id}`;
+    const link = publicAppUrl(`/visitor-request/${request.id}`);
     setQrOpen(request);
     setQrData(await QRCode.toDataURL(`${request.qrToken}|${link}`, { width: 320, margin: 2 }));
   };
   const shareLink = (request: VisitorRequest) => {
-    const link = `${window.location.origin}${window.location.pathname}#/visitor-request/${request.id}`;
+    const link = publicAppUrl(`/visitor-request/${request.id}`);
     const text = `Visitor pass request ${request.id} for ${request.visitorName}`;
     if (navigator.share) void navigator.share({ title: 'PG Finder Visitor Request', text, url: link });
     else void navigator.clipboard?.writeText(link);

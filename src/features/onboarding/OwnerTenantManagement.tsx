@@ -51,6 +51,7 @@ import {
 import { OwnerTenantActionSheet, TenantActionPreview } from './OwnerTenantActionSheet';
 import { OwnerRequestRecords, RequestView } from './OwnerRequestRecords';
 import { DeleteTenantDraftDialog } from './DeleteTenantDraftDialog';
+import { publicAppUrl } from '../../lib/appUrl';
 import './onboarding.css';
 import './ownerTenantManagement.css';
 
@@ -985,7 +986,7 @@ export function OwnerTenantDetailPage() {
                 <p>Invitation code: <code>{claimCode}</code></p>
                 <button
                   type="button"
-                  onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/#/tenant/claim-stay?code=${claimCode}`)
+                  onClick={() => void navigator.clipboard.writeText(publicAppUrl(`/tenant/claim-stay?code=${encodeURIComponent(claimCode)}`))
                     .then(() => setNotice('Invitation link copied.'))
                     .catch(() => setError('Clipboard unavailable. Copy the invitation code manually.'))}
                 >

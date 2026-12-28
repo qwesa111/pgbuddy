@@ -9,6 +9,7 @@ import {SafeOverview} from './RichOverview';
 import {useTheme} from '../../context/ThemeContext';
 import {usePGFinder} from '../../context/PGFinderContext';
 import {useNavigate} from 'react-router-dom';
+import {publicAppUrl} from '../../lib/appUrl';
 import {HomeEntranceContext,HomeText} from '../../pages/tenant/tenantHomeMotion';
 
 import {EventMotionEnabled,EventSection} from './EventMotion';
@@ -70,8 +71,9 @@ export function EventDetails({event,admin=false,onChanged,tenantFullScreen=false
   await eventApi.register(e.id,crypto.randomUUID());
  }
  async function shareEvent(){
-  const url=new URL(window.location.href);url.hash=url.hash.split('?')[0]+`?event=${e.id}`;
-  if(navigator.share)await navigator.share({title:e.title,url:url.href});else await navigator.clipboard.writeText(url.href);
+  const route=window.location.hash.slice(1).split('?')[0]||'/tenant/events';
+  const url=publicAppUrl(`${route}?event=${encodeURIComponent(e.id)}`);
+  if(navigator.share)await navigator.share({title:e.title,url});else await navigator.clipboard.writeText(url);
  }
  const publicLinks=links.filter(link=>link.url&&safeHttps(link.url));
  const description=String(e.content.description||'');

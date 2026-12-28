@@ -19,6 +19,7 @@ import {
 import { usePGFinder } from '../../context/PGFinderContext';
 import { ActionBtn, ModalSheet, SafeImage, StatusText } from '../../components/ui/Primitives';
 import { formatINR } from '../../utils/formatters';
+import { publicAppUrl } from '../../lib/appUrl';
 import {
   AccommodationCategory,
   PGProperty,
@@ -866,14 +867,14 @@ export const OwnerPropertiesPage: React.FC = () => {
             </div>
 
             <div className="text-xs font-mono-num text-[#64748B] dark:text-[#9CA3AF]">
-              Joining URL: {window.location.origin}/#/join/{qrProp.id}
+              Joining URL: {publicAppUrl(`/join/${qrProp.id}`)}
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard?.writeText(`${window.location.origin}/#/join/${qrProp.id}`);
+                  navigator.clipboard?.writeText(publicAppUrl(`/join/${qrProp.id}`));
                   setCopiedUrl(true);
                   setTimeout(() => setCopiedUrl(false), 2000);
                 }}

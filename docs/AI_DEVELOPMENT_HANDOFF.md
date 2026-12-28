@@ -187,7 +187,7 @@ supabase functions deploy property-admin-review --project-ref qqohknxtrqgaycwlaq
 supabase functions deploy property-qr-generate --project-ref qqohknxtrqgaycwlaqia
 ```
 
-No redeploy is required for the unchanged permanent-delete/media functions. Publish the frontend using the existing manual Netlify process after M23 and Edge deployment. Set frontend `VITE_APP_URL` to the same real origin; QR actions deliberately use the persisted onboarding URL instead of reconstructing it. Keep `PROPERTY_APP_ORIGINS` configured with exact permitted frontend origins. Existing R2 secrets remain `R2_ACCOUNT_ID`, `R2_BUCKET_NAME` (private staging), `R2_APPROVED_BUCKET_NAME=pgbuddy`, `R2_REGION`, `R2_ENDPOINT`, `R2_PUBLIC_BASE_URL`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, alongside the existing Supabase auth/service secrets. Never expose R2/service credentials through VITE variables.
+No redeploy is required for unchanged permanent-delete/media functions when only Edge secrets change. Publish the frontend to Vercel and set `VITE_APP_URL` to the canonical application origin. Set the Edge secret `APP_BASE_URL` to that same origin for new property QR generation. QR actions deliberately use the persisted onboarding URL; existing QR records may therefore need a separately approved compatibility update. Append the exact Vercel origin to `PROPERTY_APP_ORIGINS` while retaining the currently authorized localhost, mobile, and Netlify origins until the migration is verified. Existing R2 secrets remain `R2_ACCOUNT_ID`, `R2_BUCKET_NAME` (private staging), `R2_APPROVED_BUCKET_NAME=pgbuddy`, `R2_REGION`, `R2_ENDPOINT`, `R2_PUBLIC_BASE_URL`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, alongside the existing Supabase auth/service secrets. Never expose R2/service credentials through VITE variables.
 
 For Blob downloads and native file sharing, the public R2 image response must allow cross-origin GET from the actual frontend origin. Preserve existing bucket CORS entries and add/retain approved frontend origins with GET/HEAD for public images; configure the public CDN/custom domain consistently and refresh cached headers if needed. No CORS changes were made here. An image may display in `<img>` while fetch is blocked by CORS; the dialog handles that distinction.
 
@@ -473,7 +473,7 @@ Private R2 configuration:
 - Secrets: `R2_PAYMENT_BUCKET_NAME`, `R2_PAYMENT_ACCESS_KEY_ID`, `R2_PAYMENT_SECRET_ACCESS_KEY`
 - Shared: `R2_ENDPOINT`, `R2_REGION`
 - The payment credentials and bucket are isolated from property and tenant media credentials/buckets.
-- Required exact CORS origins are localhost 3000, 127.0.0.1 3000, and the deployed Netlify origin. Allowed methods: GET, PUT, HEAD. Expose ETag and set max age 3600.
+- Preserve localhost 3000, 127.0.0.1 3000, the current Netlify origin, and existing authorized mobile origins; add `https://pgbuddys-285qo5krt-freelancer-ab73.vercel.app` to the relevant bucket CORS rules. Allowed methods: GET, PUT, HEAD. Expose ETag and set max age 3600.
 
 New Edge Functions:
 

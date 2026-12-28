@@ -5,6 +5,7 @@ import { LogOut, ScanLine, Settings, Utensils } from 'lucide-react';
 import { usePGFinder } from '../../context/PGFinderContext';
 import { ModalSheet, StatusText } from '../../components/ui/Primitives';
 import { VisitorRequest } from '../../types/pgfinder';
+import { publicAppUrl } from '../../lib/appUrl';
 
 export const OwnerVisitorManagementPage: React.FC = () => {
   const {
@@ -40,7 +41,7 @@ export const OwnerVisitorManagementPage: React.FC = () => {
   const openDetails = async (request: VisitorRequest) => {
     setSelected(request);
     setCheckCount(String(request.visitorCount));
-    const link = `${window.location.origin}${window.location.pathname}#/visitor-request/${request.id}`;
+    const link = publicAppUrl(`/visitor-request/${request.id}`);
     setQrData(await QRCode.toDataURL(`${request.qrToken}|${link}`, { width: 240, margin: 2 }));
   };
 

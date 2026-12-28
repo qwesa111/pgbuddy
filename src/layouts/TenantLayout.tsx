@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { usePGFinder } from '../context/PGFinderContext';
 import { useTenantLanguage } from '../utils/tenantI18n';
+import { publicAppUrl } from '../lib/appUrl';
 import '../tenant.css';
 
 const titles: Record<string, string> = {
@@ -108,7 +109,7 @@ export function TenantLayout() {
 
   const shareDetails = async () => {
     if (!detailsProperty) return;
-    const url = `${window.location.origin}${window.location.pathname}#/tenant/explore/${detailsProperty.id}`;
+    const url = publicAppUrl(`/tenant/explore/${detailsProperty.id}`);
     if (navigator.share) {
       await navigator.share({
         title: detailsProperty.name,

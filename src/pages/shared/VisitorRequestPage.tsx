@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import { usePGFinder } from '../../context/PGFinderContext';
 import { StatusText } from '../../components/ui/Primitives';
+import { publicAppUrl } from '../../lib/appUrl';
 
 export const VisitorRequestPage: React.FC = () => {
   const { requestId } = useParams();
@@ -21,7 +22,7 @@ export const VisitorRequestPage: React.FC = () => {
 
   useMemo(() => {
     if (request && request.status === 'Approved') {
-      const link = `${window.location.origin}${window.location.pathname}#/visitor-request/${request.id}`;
+      const link = publicAppUrl(`/visitor-request/${request.id}`);
       void QRCode.toDataURL(`${request.qrToken}|${link}`, { width: 280, margin: 2 }).then(setQrData);
     }
   }, [request?.id, request?.status, request?.qrToken]);
