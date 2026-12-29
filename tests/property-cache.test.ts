@@ -35,6 +35,10 @@ test('public and summary queries are invalidated for the affected property', () 
     'property-a',
   ), true);
   assert.equal(propertyQueryKeyMatches(
+    ['property', 'anonymous', 'get_public_property_listings_reviews_v1', { p_limit: 24 }],
+    'property-a',
+  ), true);
+  assert.equal(propertyQueryKeyMatches(
     ['property', 'owner-a', 'owner_list_property_summaries', { p_limit: 20 }],
     'property-a',
   ), true);

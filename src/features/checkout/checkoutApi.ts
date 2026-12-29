@@ -210,6 +210,9 @@ export function getStayHistory(offset = 0, limit = 20) {
 }
 
 export interface StayHistoryItem {
+  administrative_checkout_reason?: string | null;
+  property_removed_at?: string | null;
+  stay_type?: string;
   id: string;
   property_id: string;
   property_name: string;

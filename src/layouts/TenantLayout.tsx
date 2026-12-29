@@ -26,6 +26,7 @@ const titles: Record<string, string> = {
   parcels: 'Parcels',
   documents: 'Tenant Documents',
   home: 'PG Finder',
+  join: 'Join a PG',
   explore: 'Explore PGs',
   connect: 'Connect',
   'my-pg': 'My PG',

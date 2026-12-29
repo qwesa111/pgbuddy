@@ -15,7 +15,7 @@ const result = await build({ entryPoints: ['supabase/functions/property-admin-pe
        export const isMissingObjectError = () => false; export const summarizeR2Error = () => ({});` }));
 } }] });
 
-test('Edge request path: auth, MFA, CORS, validation, archive, media and finalization', async () => {
+test('Edge request path: auth, MFA, CORS, confirmation, atomic database removal before media, and cleanup retry', async () => {
   let handler;
   const state = { admin: true, calls: [], mediaError: false, rpcError: null, manifest: [], context: null };
   const rpc = async (name) => {
@@ -25,7 +25,7 @@ test('Edge request path: auth, MFA, CORS, validation, archive, media and finaliz
   };
   const context = { user: {id:photo}, aal:'aal2', userClient:{rpc}, serviceClient:{rpc} };
   new Function('testState','Deno',result.outputFiles[0].text)(state,{ env:{get:() => 'http://localhost:3000'}, serve:(fn) => {handler=fn;} });
-  const request = (body = {propertyId:property,reason:'Test deletion reason'}, method = 'POST', origin='http://localhost:3000') => new Request('http://local/function',{ method, headers:{origin,'Content-Type':'application/json'}, ...(method === 'POST' ? {body:JSON.stringify(body)} : {}) });
+  const request = (body = {propertyId:property,reason:'Test deletion reason',propertyCode:'PG-TEST',confirmed:true}, method = 'POST', origin='http://localhost:3000') => new Request('http://local/function',{ method, headers:{origin,'Content-Type':'application/json'}, ...(method === 'POST' ? {body:JSON.stringify(body)} : {}) });
   assert.equal((await handler(request())).status,401);
   state.context = {...context,aal:'aal1'};
   assert.equal((await handler(request())).status,403);
@@ -39,15 +39,15 @@ test('Edge request path: auth, MFA, CORS, validation, archive, media and finaliz
   assert.deepEqual(state.calls,[]);
   state.rpcError={code:'55000',message:'Protected financial records'};
   assert.equal((await handler(request())).status,409);
-  assert.deepEqual(state.calls,['admin_archive_property_v1']);
+  assert.deepEqual(state.calls,['admin_delete_property_v2']);
   state.rpcError=null; state.calls=[];
   state.manifest=[{storage:'APPROVED',bucketName:null,photoId:photo,objectKey:`properties/${property}/final/${photo}.jpg`}];
   state.mediaError=true;
   assert.equal((await handler(request())).status,503);
-  assert.equal(state.calls.includes('service_complete_property_permanent_delete_v1'),false);
+  assert.equal(state.calls.includes('service_complete_property_cleanup_v2'),false);
   state.mediaError=false; state.calls=[];
   assert.equal((await handler(request())).status,200);
-  assert.deepEqual(state.calls,['admin_archive_property_v1','admin_prepare_property_permanent_delete_v1','media','service_complete_property_permanent_delete_v1']);
+  assert.deepEqual(state.calls,['admin_delete_property_v2','media','service_complete_property_cleanup_v2']);
   state.manifest=[{storage:'APPROVED',bucketName:null,photoId:photo,objectKey:'another-property.jpg'}]; state.calls=[];
   assert.equal((await handler(request())).status,409);
   assert.equal(state.calls.includes('media'),false);

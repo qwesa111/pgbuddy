@@ -15,6 +15,7 @@ export function propertyQueryKeyMatches(
   // The public resolver is keyed by token, so a property lifecycle change invalidates its reads.
   if (rpcName === 'resolve_public_property_qr_v1') return true;
   if (rpcName === 'get_public_property_listings_v4'
+    || rpcName === 'get_public_property_listings_reviews_v1'
     || rpcName === 'get_public_property_filter_facets'
     || rpcName === 'admin_get_property_filter_facets'
     || rpcName === 'admin_list_property_revisions_v2'

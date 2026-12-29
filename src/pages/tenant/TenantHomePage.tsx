@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   House,
   Users,
@@ -199,10 +199,9 @@ export function TenantHomePage() {
   const [failedPropertyPhoto, setFailedPropertyPhoto] = useState('');
   const { t } = useTenantLanguage();
   const { user, profile } = useAuth();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [customize, setCustomize] = useState(params.get('customize') === '1');
-  const [scan, setScan] = useState(params.get('scanQR') === '1');
-  const [qr, setQr] = useState('');
   const [failedProfilePhoto, setFailedProfilePhoto] = useState('');
   const [selectedActions, setSelectedActions] = useState<string[]>([]);
   const [preferenceError, setPreferenceError] = useState('');
@@ -359,7 +358,7 @@ export function TenantHomePage() {
     );
     if (service.action === 'qr') {
       return (
-        <button key={id} type="button" className="tenant-home-action" onClick={() => setScan(true)}>
+        <button key={id} type="button" className="tenant-home-action" onClick={() => navigate('/tenant/join')}>
           {content}
         </button>
       );
@@ -565,8 +564,7 @@ export function TenantHomePage() {
               )
               : noActiveStay ? (
                 <article className="tenant-home-finance-card tenant-home-discovery-card">
-                  <div className="tenant-home-finance-title"><span className="tenant-home-finance-icon"><Building2 size={22} /></span><span>Explore PGs</span></div>
-                  <strong className="tenant-home-discovery-copy">Find your next PG.</strong>
+                  <strong className="tenant-home-discovery-copy">You are not staying in any PG.</strong>
                   <Link to="/tenant/explore" className="tenant-home-card-link">Explore PGs <ArrowRight size={16} /></Link>
                 </article>
               ) : currentStayResource.loading ? <LoadingCard label="Loading stay overview" /> : null}
@@ -614,22 +612,6 @@ export function TenantHomePage() {
           </HomeSection>
         ) : null}
       </div>
-
-      <ModalSheet
-        open={scan}
-        onClose={() => setScan(false)}
-        title="Scan Joining QR"
-        subtitle="Enter the property ID from the joining QR code"
-      >
-        <label className="tenant-field">
-          Property ID
-          <input value={qr} onChange={(event) => setQr(event.target.value)} />
-        </label>
-        <p className="tenant-muted my-3">Camera scanning is not connected in this app.</p>
-        {qr.trim()
-          ? <Link className="tenant-primary" to={`/join/${encodeURIComponent(qr.trim())}`}>Open joining form</Link>
-          : null}
-      </ModalSheet>
 
       <ModalSheet
         open={customize}

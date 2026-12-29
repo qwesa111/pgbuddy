@@ -67,7 +67,7 @@ const monthRange = (month: string) => {
 };
 
 export function RentManagementPage({ historyOnly = false }: { historyOnly?: boolean } = {}) {
-  const dashboard = useOwnerDashboard(true);
+  const dashboard = useOwnerDashboard(true, historyOnly);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const propertyId = dashboard.selected?.id;
@@ -607,7 +607,7 @@ export function RentManagementPage({ historyOnly = false }: { historyOnly?: bool
       {notice && <div role="status" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
       {historyOnly && dashboard.loading && <div role="status" aria-label="Loading properties" className="mb-4 h-20 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-700" />}
       {historyOnly && dashboard.error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{dashboard.error}<button type="button" onClick={dashboard.retry} className="ml-3 underline">Retry</button></div>}
-      {!propertyId && historyOnly && !dashboard.loading && !dashboard.error && <div role="status" className="mb-4 rounded-xl border bg-white p-4 text-sm text-[#64748B]">No approved properties are available for payment history.</div>}
+      {!propertyId && historyOnly && !dashboard.loading && !dashboard.error && <div role="status" className="mb-4 rounded-xl border bg-white p-4 text-sm text-[#64748B]">No properties with accessible financial history are available.</div>}
       {!historyOnly && tab === 'collection' && loading && <div className="rent-summary-loading" role="status" aria-label="Loading rent summary">
         <div className="rent-kpi-grid">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
         <Skeleton className="h-20 rounded-xl" /><Skeleton className="h-20 rounded-xl" />

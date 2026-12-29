@@ -55,6 +55,8 @@ export const TenantStayHistoryPage: React.FC = () => {
               <p><span className="text-[#64748B]">Room &amp; bed:</span> {stay.room_number || '—'} / {stay.bed_code || '—'}</p>
               <p><span className="text-[#64748B]">Agreed rent:</span> ₹{stay.agreed_rent}</p>
             </div>
+            {stay.property_removed_at && <p className="text-xs font-semibold text-amber-700">Property Removed</p>}
+            {stay.administrative_checkout_reason && <p className="text-xs">Stay closed by the administrator because the property was removed. Stay type: {stay.stay_type}</p>}
             {stay.checkout_status && <p className="text-xs"><span className="text-[#64748B]">Checkout status:</span> {stay.checkout_status}</p>}
             <TenantReviewEntryCard
               propertyId={stay.property_id}
@@ -78,7 +80,7 @@ export const TenantStayHistoryPage: React.FC = () => {
               <div key={String(request.id)} className="rounded-xl border p-3 text-xs">
                 <div className="flex justify-between gap-2"><strong>Request {String(request.id).slice(0, 8)}</strong><span>{String(request.status)}</span></div>
                 <p className="mt-1 text-[#64748B]">Requested: {String(request.requested_checkout_date)}</p>
-                {request.rejection_reason && <p className="mt-1 text-red-700">Reason: {String(request.rejection_reason)}</p>}
+                {Boolean(request.rejection_reason) && <p className="mt-1 text-red-700">Reason: {String(request.rejection_reason)}</p>}
               </div>
             ))}
           </div>

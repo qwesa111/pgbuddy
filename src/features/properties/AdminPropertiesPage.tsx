@@ -1,3 +1,4 @@
+import { DeletedPropertiesHistory } from './DeletedPropertiesHistory';
 import { PropertyInventoryPanel } from './PropertyInventoryPanel';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, MapPin, QrCode, RefreshCw, Search, ShieldCheck } from 'lucide-react';
@@ -5,6 +6,7 @@ import { PropertyMap } from './LazyPropertyMap';
 import {
   adminPermanentlyDeleteProperty,
   adminArchiveProperty,
+  adminRestoreProperty,
   getAdminProperties,
   getAdminPropertyDetails,
   getAdminPropertyFilterFacets,
@@ -183,13 +185,14 @@ export const AdminPropertiesPage: React.FC<{ forcedTab?: 'property' | 'location'
     setSearch(searchText.trim());
   };
 
-  const performAction = async (notes: string) => {
+  const performAction = async (notes: string, code: string, confirmed: boolean) => {
     if (!actionTarget) return;
     const { property, action } = actionTarget;
     setActionBusy(true);
     setQrNotice('');
     try {
-      if (action === 'DELETE') await adminPermanentlyDeleteProperty(property.id, notes);
+      if (action === 'DELETE') await adminPermanentlyDeleteProperty(property.id, notes, code, confirmed);
+      else if (action === 'RESTORE') await adminRestoreProperty(property.id, notes);
       else if (action === 'ARCHIVE') await adminArchiveProperty(property.id, notes);
       else {
         const result = await reviewProperty(property.id, property.revisionId ?? '', property.submissionVersion, action, notes);
@@ -198,8 +201,11 @@ export const AdminPropertiesPage: React.FC<{ forcedTab?: 'property' | 'location'
       closeDetails();
       setRefreshVersion((value) => value + 1);
     } catch (failure) {
-      // Reconcile committed archive-first state without removing the failed row.
-      if (action === 'DELETE') await loadProperties();
+      // Refresh committed database removal even if external cleanup failed.
+      if (action === 'DELETE') {
+        await loadProperties();
+        setRefreshVersion((value) => value + 1);
+      }
       throw failure;
     } finally { setActionBusy(false); }
   };
@@ -211,6 +217,8 @@ export const AdminPropertiesPage: React.FC<{ forcedTab?: 'property' | 'location'
         <div><p className="text-xs font-semibold uppercase tracking-wide text-[#047857]">Super Admin · AAL2 protected</p><h1 className="mt-1 text-2xl font-bold">All Properties</h1><p className="mt-1 text-sm text-[#64748B]">Review the submitted version and verify its location before publishing.</p></div>
         <button type="button" disabled={loading} onClick={() => setRefreshVersion((value) => value + 1)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#D1D5DB] px-3 text-sm font-semibold disabled:opacity-50 dark:border-[#4B5563]"><RefreshCw className="h-4 w-4" />Refresh</button>
       </header>
+
+      <DeletedPropertiesHistory refreshVersion={refreshVersion} />
 
       <form onSubmit={applyFilters} className="grid gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-[#374151] dark:bg-[#111827]">
         <label className="text-xs font-semibold">Search
@@ -280,6 +288,7 @@ export const AdminPropertiesPage: React.FC<{ forcedTab?: 'property' | 'location'
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => void openProperty(property)} className="min-h-11 rounded-lg border border-[#047857] px-3 text-xs font-semibold text-[#047857] dark:text-emerald-400">View Property</button>
                     <button type="button" onClick={() => setQrTarget(property)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border px-3 text-xs font-semibold"><QrCode className="h-4 w-4" />{property.qrStatus === 'READY' ? 'View QR' : property.qrStatus === 'FAILED' ? 'Retry QR' : property.qrStatus === 'PENDING' ? 'Generating QR' : property.approvalStatus === 'APPROVED' && property.listingStatus === 'PUBLISHED' && property.publicationStatus === 'PUBLISHED' && !property.archivedAt ? 'Generate QR' : 'QR code'}</button>
+                    {property.approvalStatus === 'ARCHIVED' && <button type="button" onClick={() => setActionTarget({ property, action: 'RESTORE' })} className="min-h-11 rounded-lg border px-3 text-xs font-semibold">Restore</button>}
                     {property.approvalStatus !== 'ARCHIVED' && <button type="button" onClick={() => setActionTarget({ property, action: 'ARCHIVE' })} className="min-h-11 rounded-lg border px-3 text-xs font-semibold">Archive</button>}
                     <button type="button" onClick={() => setActionTarget({ property, action: 'DELETE' })} className="min-h-11 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-700 dark:text-red-400">Permanently delete</button>
                   </div>
@@ -430,6 +439,7 @@ export const AdminPropertiesPage: React.FC<{ forcedTab?: 'property' | 'location'
                 : selected.approvalStatus === 'APPROVED' ? ['SUSPENDED'] as const : []).map((action) =>
                 <button key={action} type="button" disabled={detailLoading || actionBusy || !selected.revisionId || detailLoadedId !== selected.id}
                   onClick={() => setActionTarget({ property: selected, action })} className={propertyDialogButton}>{formatStatus(action)}</button>)}
+              {selected.approvalStatus === 'ARCHIVED' && <button type="button" disabled={actionBusy} onClick={() => setActionTarget({ property: selected, action: 'RESTORE' })} className={propertyDialogButton}>Restore</button>}
               {selected.approvalStatus !== 'ARCHIVED' && <button type="button" disabled={actionBusy} onClick={() => setActionTarget({ property: selected, action: 'ARCHIVE' })} className={propertyDialogButton}>Archive</button>}
               <button type="button" disabled={actionBusy} onClick={() => setActionTarget({ property: selected, action: 'DELETE' })} className={propertyDialogButton + ' text-red-700 dark:text-red-400'}>Permanently delete</button>
             </div>
@@ -448,8 +458,8 @@ export const AdminPropertiesPage: React.FC<{ forcedTab?: 'property' | 'location'
         propertyCode={qrTarget.propertyCode}
         initialStatus={qrTarget.qrStatus}
         propertyCategory={qrTarget.propertyCategory}
-        city={qrTarget.location?.city}
-        locality={qrTarget.location?.locality}
+        city={qrTarget.location?.city ?? undefined}
+        locality={qrTarget.location?.locality ?? undefined}
         canGenerate={qrTarget.approvalStatus === 'APPROVED'
           && qrTarget.listingStatus === 'PUBLISHED'
           && qrTarget.publicationStatus === 'PUBLISHED'

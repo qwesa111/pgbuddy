@@ -1020,7 +1020,24 @@ export async function adminArchiveProperty(propertyId: string, reason: string): 
 export async function adminPermanentlyDeleteProperty(
   propertyId: string,
   reason: string,
+  propertyCode: string,
+  confirmed: boolean,
 ): Promise<void> {
+  const request = {
+    propertyId: propertyId.trim().toLowerCase(),
+    reason: reason.trim(),
+    propertyCode,
+    confirmed: confirmed === true,
+  };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(request.propertyId)) {
+    throw new PropertyFunctionError('A valid property UUID is required.', 'invalid_delete_request', 400);
+  }
+  if (request.reason.length < 10 || request.reason.length > 2000) {
+    throw new PropertyFunctionError('The deletion reason must contain 10 to 2000 characters.', 'invalid_delete_request', 400);
+  }
+  if (!request.propertyCode.trim() || !request.confirmed) {
+    throw new PropertyFunctionError('Enter the exact property code and confirm permanent deletion.', 'invalid_delete_request', 400);
+  }
   let { data: { session }, error } = await supabase.auth.getSession();
   if (session && (session.expires_at ?? 0) <= Date.now() / 1000 + 30) {
     const refreshed = await supabase.auth.refreshSession();
@@ -1029,9 +1046,9 @@ export async function adminPermanentlyDeleteProperty(
   }
   if (error || !session) throw new PropertyFunctionError('Sign in again and complete MFA before deleting a property.', 'unauthenticated', 401);
   try {
-    await invokeFunction('property-admin-permanent-delete', { propertyId, reason }, undefined, session.access_token);
+    await invokeFunction('property-admin-permanent-delete', request, undefined, session.access_token);
   } finally {
-    // Archive-first is a committed operation even when later cleanup fails.
+    // Database removal is committed even when later media cleanup fails.
     // Refetch actual state; never optimistically remove a failed deletion.
     invalidatePropertyQueriesForProperty(propertyId);
   }
@@ -1683,4 +1700,38 @@ export async function getPublicProperty(propertyId: string): Promise<PublicPrope
     } : null,
     rules: rules ? modulePropertyRecord({}, 'RULES', { rules }).rules : null,
   };
+}
+
+export async function adminRestoreProperty(propertyId: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_restore_property_v1', { p_property_id: propertyId, p_reason: reason });
+  throwOnError(error);
+  invalidatePropertyQueriesForProperty(propertyId);
+}
+export interface PropertyDeletionPreview {
+  propertyName: string; propertyCode: string; ownerName: string;
+  activeTenants: number; historicalTenants: number; floors: number; rooms: number; beds: number;
+  pendingJoiningRequests: number; futureReservations: number; financialRecords: number;
+  outstandingRent: number; recordedSecurityDeposits: number; unsettledSecurityDeposits: number | null; depositNote: string;
+}
+export async function adminPropertyDeletionPreview(propertyId: string): Promise<PropertyDeletionPreview> {
+  const { data, error } = await supabase.rpc('admin_property_delete_preview_v2', { p_property_id: propertyId });
+  throwOnError(error); return data as PropertyDeletionPreview;
+}
+export interface DeletedPropertyRecord {
+  id: string; property_id: string; property_code: string; property_name: string; owner_name: string;
+  deleted_by: string; reason: string; database_completed_at: string; checked_out_tenants: number;
+  backup_status: string; status: string;
+}
+export async function adminDeletedProperties(page: number): Promise<{items: DeletedPropertyRecord[]; totalCount: number}> {
+  const { data, error } = await supabase.rpc('admin_deleted_properties_v2', { p_offset: page * 20, p_limit: 20 });
+  throwOnError(error); return data;
+}
+export async function adminPropertyBackup(jobId: string, page: number): Promise<{items: {id: number; phase: string; table_name: string; row_data: unknown}[]; totalCount: number}> {
+  const { data, error } = await supabase.rpc('admin_property_backup_v2', { p_job_id: jobId, p_offset: page * 20, p_limit: 20 });
+  throwOnError(error); return data;
+}
+
+export async function listOwnerFinancialProperties(options: {limit: number; offset: number; propertyId?: string; status?: string}): Promise<{items: Pick<PropertyRecord, 'id' | 'propertyName' | 'propertyCode' | 'approvalStatus'>[]; totalCount: number}> {
+  const { data, error } = await supabase.rpc('owner_financial_properties_v2', { p_limit: options.limit, p_offset: options.offset, p_property_id: options.propertyId ?? null });
+  throwOnError(error); return data;
 }

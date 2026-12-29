@@ -18,6 +18,7 @@ const JoinPropertyPage = lazy(() => import('./pages/public/JoinPropertyPage').th
 const PropertyQrLandingPage = lazy(() => import('./features/onboarding/TenantQrJoinPage').then((module) => ({ default: module.TenantQrJoinPage })));
 const VisitorRequestPage = lazy(() => import('./pages/shared/VisitorRequestPage').then((module) => ({ default: module.VisitorRequestPage })));
 const TenantHomePage = lazy(() => import('./pages/tenant/TenantHomePage').then((module) => ({ default: module.TenantHomePage })));
+const TenantJoinPgPage = lazy(() => import('./pages/tenant/TenantJoinPgPage').then((module) => ({ default: module.TenantJoinPgPage })));
 const TenantMyPgPage = lazy(() => import('./features/tenant-dashboard/TenantModuleRoutes').then((module) => ({ default: module.TenantMyPgRoute })));
 const TenantFoodMenuPage = lazy(() => import('./features/tenant-dashboard/TenantFoodMenuPage').then(m => ({ default: m.TenantFoodMenuPage })));
 const TenantRentPage = lazy(() => import('./features/tenant-dashboard/TenantRentPage').then(m => ({ default: m.TenantRentPage })));
@@ -114,6 +115,7 @@ export default function App() {
             <Route path="/tenant" element={<RequireRole role="TENANT"><LazyPGFinderProvider><TenantLayout /></LazyPGFinderProvider></RequireRole>}>
               <Route index element={<Navigate to="home" replace />} />
               <Route path="home" element={<TenantHomePage />} />
+              <Route path="join" element={<TenantJoinPgPage />} />
               <Route path="explore" element={<EventsExplore />} />
               <Route path="explore/:propertyId" element={<TenantPgDetailsPage />} />
               <Route path="events" element={<ConnectEventsPage />} />
